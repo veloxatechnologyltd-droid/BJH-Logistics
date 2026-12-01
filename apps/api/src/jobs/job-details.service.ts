@@ -6,8 +6,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  checklistUpdateSchema,
   etaInputSchema,
   isUuid,
+  jobChecklistFor,
   jobPartyInputSchema,
   jobTaskInputSchema,
   parseContract,
@@ -18,7 +20,11 @@ import {
   taskCompletionSchema,
   todoInputSchema,
 } from "@bjh/contracts";
-import type { StaffRoleKey } from "@bjh/contracts";
+import type {
+  ChecklistStatus,
+  ServiceLine,
+  StaffRoleKey,
+} from "@bjh/contracts";
 import {
   DatabasePort,
   EtaEventRecord,
@@ -38,6 +44,31 @@ import { etaMessage } from "../notifications/notification-messages";
 import { NotificationsService } from "../notifications/notifications.service";
 import { isValidContainerNumber } from "../documents/document-extraction";
 import { JobsService } from "./jobs.service";
+
+/** A job's checklist as the web shows it: the sheet's sections with each item's state. */
+export interface ShownChecklist {
+  sections: {
+    title: string;
+    items: {
+      key: string;
+      label: string;
+      status: ChecklistStatus;
+      updatedAt: string | null;
+      updatedByName: string | null;
+    }[];
+  }[];
+}
+
+/** One unfinished job's checklist progress, for the Checklists page. */
+export interface ChecklistProgress {
+  jobId: string;
+  fileNumber: string;
+  customerCompanyName: string | null;
+  serviceLine: ServiceLine;
+  total: number;
+  done: number;
+  notNeeded: number;
+}
 
 /** A task as the web shows it: with the assigned person's display name. */
 export type ShownTask = JobTaskRecord & { assignedUserName: string | null };
@@ -426,6 +457,97 @@ export class JobDetailsService {
       });
     }
     return (await this.withNames([task]))[0];
+  }
+
+  /** Checklist progress of every job the caller can see that is not finished. */
+  async listChecklists(scope: JobScope): Promise<ChecklistProgress[]> {
+    const jobs = await this.database.listJobs("", scope, {
+      statuses: ["open", "in_progress", "on_hold", "ready_to_close"],
+    });
+    const saved = await this.database.listJobChecklist(
+      jobs.map((job) => job.id),
+    );
+    return jobs.map((job) => {
+      const keys = new Set(
+        jobChecklistFor(job.serviceLine).flatMap((section) =>
+          section.items.map((item) => item.key),
+        ),
+      );
+      // Only items still on the job's sheet count.
+      const states = saved
+        .filter((item) => item.jobId === job.id && keys.has(item.itemKey))
+        .map((item) => item.status);
+      return {
+        jobId: job.id,
+        fileNumber: job.fileNumber,
+        customerCompanyName: job.customerCompanyName,
+        serviceLine: job.serviceLine,
+        total: keys.size,
+        done: states.filter((status) => status === "done").length,
+        notNeeded: states.filter((status) => status === "not_needed").length,
+      };
+    });
+  }
+
+  async getChecklist(id: string, scope: JobScope): Promise<ShownChecklist> {
+    return this.showChecklist(await this.jobs.get(id, scope));
+  }
+
+  async setChecklistItem(
+    id: string,
+    itemKey: string,
+    input: unknown,
+    updatedBy: string,
+    scope: JobScope,
+  ): Promise<ShownChecklist> {
+    const job = await this.editableJob(id, scope);
+    const parsed = parseContract(checklistUpdateSchema, input);
+    if (!parsed.success) throw new BadRequestException(parsed.message);
+    const onList = jobChecklistFor(job.serviceLine).some((section) =>
+      section.items.some((item) => item.key === itemKey),
+    );
+    if (!onList) {
+      throw new NotFoundException("That item is not on this job's checklist");
+    }
+    await this.database.setJobChecklistItem({
+      jobId: job.id,
+      itemKey,
+      status: parsed.data.status,
+      updatedBy,
+    });
+    return this.showChecklist(job);
+  }
+
+  private async showChecklist(job: JobRecord): Promise<ShownChecklist> {
+    const saved = new Map(
+      (await this.database.listJobChecklist([job.id])).map((item) => [
+        item.itemKey,
+        item,
+      ]),
+    );
+    const ids = [...new Set([...saved.values()].map((item) => item.updatedBy))];
+    const users = await Promise.all(ids.map((id) => this.auth.getUser(id)));
+    const names = new Map(
+      ids.flatMap((id, index) =>
+        users[index] ? [[id, staffDisplayName(users[index])] as const] : [],
+      ),
+    );
+    return {
+      sections: jobChecklistFor(job.serviceLine).map((section) => ({
+        title: section.title,
+        items: section.items.map((item) => {
+          const state = saved.get(item.key);
+          return {
+            ...item,
+            status: state?.status ?? "open",
+            updatedAt: state?.updatedAt ?? null,
+            updatedByName: state
+              ? (names.get(state.updatedBy) ?? "Staff member")
+              : null,
+          };
+        }),
+      })),
+    };
   }
 
   private async requireStaff(userId: string): Promise<void> {

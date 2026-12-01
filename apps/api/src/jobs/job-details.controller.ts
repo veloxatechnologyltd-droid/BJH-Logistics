@@ -6,6 +6,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -153,6 +154,29 @@ export class JobDetailsController {
     );
   }
 
+  @Get("checklist")
+  @UseGuards(DepartmentStaffGuard, JobScopeGuard)
+  checklist(@Param("id") id: string, @Req() request: AuthenticatedRequest) {
+    return this.details.getChecklist(id, scopeOf(request));
+  }
+
+  @Put("checklist/:itemKey")
+  @UseGuards(DepartmentStaffGuard, JobScopeGuard)
+  setChecklistItem(
+    @Param("id") id: string,
+    @Param("itemKey") itemKey: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.details.setChecklistItem(
+      id,
+      itemKey,
+      body,
+      request.authUser!.userId,
+      scopeOf(request),
+    );
+  }
+
   @Get("tasks")
   @UseGuards(DepartmentStaffGuard, JobScopeGuard)
   listTasks(@Param("id") id: string, @Req() request: AuthenticatedRequest) {
@@ -189,6 +213,21 @@ export class JobDetailsController {
       request.authUser!.userId,
       scopeOf(request),
     );
+  }
+}
+
+/** Checklist progress across the jobs the caller can see (staff only). */
+@Controller("api/v1/checklists")
+@UseGuards(SupabaseIdentityGuard)
+export class ChecklistsController {
+  constructor(
+    @Inject(JobDetailsService) private readonly details: JobDetailsService,
+  ) {}
+
+  @Get()
+  @UseGuards(DepartmentStaffGuard, JobScopeGuard)
+  list(@Req() request: AuthenticatedRequest) {
+    return this.details.listChecklists(scopeOf(request));
   }
 }
 

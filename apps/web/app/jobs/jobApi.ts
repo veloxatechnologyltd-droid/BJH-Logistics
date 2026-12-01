@@ -347,6 +347,33 @@ export const taskKindLabels: Record<TaskKind, string> = {
 
 export const roleLabels = staffRoleLabels;
 
+/** The job checklist (staff only): the sheet's sections and each item's state. */
+export type ChecklistStatus = "open" | "done" | "not_needed";
+export type JobChecklist = {
+  sections: {
+    title: string;
+    items: {
+      key: string;
+      label: string;
+      status: ChecklistStatus;
+      updatedAt: string | null;
+      updatedByName: string | null;
+    }[];
+  }[];
+};
+export const getJobChecklist = (id: string) =>
+  send<JobChecklist>(`/${encodeURIComponent(id)}/checklist`, "GET");
+export const setJobChecklistItem = (
+  id: string,
+  key: string,
+  status: ChecklistStatus,
+) =>
+  send<JobChecklist>(
+    `/${encodeURIComponent(id)}/checklist/${encodeURIComponent(key)}`,
+    "PUT",
+    { status },
+  );
+
 export const listJobTasks = (id: string) =>
   send<JobTask[]>(`/${encodeURIComponent(id)}/tasks`, "GET");
 export const createJobTask = (
@@ -1436,3 +1463,16 @@ export const sendReceipt = (id: string, invoiceId: string, paymentId: string) =>
     `${invoicesPath(id)}/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(paymentId)}/receipt/send`,
     "POST",
   );
+
+/** One unfinished job's checklist progress (the Checklists page). */
+export type ChecklistProgress = {
+  jobId: string;
+  fileNumber: string;
+  customerCompanyName: string | null;
+  serviceLine: ServiceLine;
+  total: number;
+  done: number;
+  notNeeded: number;
+};
+export const listChecklists = () =>
+  sendApi<ChecklistProgress[]>("/checklists", "GET");

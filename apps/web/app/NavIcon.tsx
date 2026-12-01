@@ -57,6 +57,13 @@ const paths = {
       <path d="m8 12 3 3 5-6" />
     </>
   ),
+  checklist: (
+    <>
+      <path d="M9 4.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2H15" />
+      <rect x="9" y="3" width="6" height="3" rx="1" />
+      <path d="m8 11.5 1.5 1.5 2.5-3M8 17l1.5 1.5 2.5-3M14.5 12h2.5M14.5 17.5h2.5" />
+    </>
+  ),
   quotations: (
     <>
       <path d="M3 13h5l1.5 3h5L16 13h5" />

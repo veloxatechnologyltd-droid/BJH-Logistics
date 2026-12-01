@@ -52,6 +52,7 @@ import type {
   QuoteBasis,
   QuoteVersionInput,
   TaskKind,
+  ChecklistStatus,
   JobStatus,
   PartyRole,
   ReferenceKind,
@@ -176,6 +177,7 @@ import {
   TeamTag,
   TeamTagTargets,
   WorkspaceBadgeCounts,
+  JobChecklistItemRecord,
 } from "./database.port";
 
 /** Task rows joined to their job; `source` is the table or CTE holding the task. */
@@ -1482,6 +1484,46 @@ export class PostgresDatabaseService implements DatabasePort, OnModuleDestroy {
       [jobId, partyId, removedBy],
     );
     return result.rows.length > 0;
+  }
+
+  async listJobChecklist(jobIds: string[]): Promise<JobChecklistItemRecord[]> {
+    if (jobIds.length === 0) return [];
+    const result = await this.pool.query(
+      `SELECT * FROM app.job_checklist_item WHERE job_id = ANY($1::uuid[])
+       ORDER BY job_id, item_key`,
+      [jobIds],
+    );
+    return result.rows.map((row) => this.mapChecklistItem(row));
+  }
+
+  async setJobChecklistItem(item: {
+    jobId: string;
+    itemKey: string;
+    status: ChecklistStatus;
+    updatedBy: string;
+  }): Promise<JobChecklistItemRecord> {
+    const result = await this.pool.query(
+      `INSERT INTO app.job_checklist_item (job_id, item_key, status, updated_by)
+       VALUES ($1::uuid, $2, $3, $4::uuid)
+       ON CONFLICT (job_id, item_key) DO UPDATE
+       SET status = EXCLUDED.status, updated_by = EXCLUDED.updated_by,
+           updated_at = clock_timestamp()
+       RETURNING *`,
+      [item.jobId, item.itemKey, item.status, item.updatedBy],
+    );
+    return this.mapChecklistItem(result.rows[0]);
+  }
+
+  private mapChecklistItem(
+    row: Record<string, unknown>,
+  ): JobChecklistItemRecord {
+    return {
+      jobId: row.job_id as string,
+      itemKey: row.item_key as string,
+      status: row.status as ChecklistStatus,
+      updatedBy: row.updated_by as string,
+      updatedAt: this.toIsoString(row.updated_at),
+    };
   }
 
   async addShipmentReference(reference: {

@@ -1043,6 +1043,245 @@ export const taskCompletionSchema = z.object(
   objectError("A completion object is required"),
 );
 
+/**
+ * The job checklist: BJH's "Import & export shipment documentation" sheet,
+ * ticked by staff as they work a job. Item keys are stored with each job's
+ * ticks, so a key never changes once released; labels may.
+ */
+export const checklistStatuses = ["open", "done", "not_needed"] as const;
+export type ChecklistStatus = (typeof checklistStatuses)[number];
+
+/** Freight mode of a service line; some items only apply to one mode. */
+type FreightMode = "sea" | "air" | "road";
+type ChecklistItem = { key: string; label: string; only?: FreightMode };
+type ChecklistSection = { title: string; items: ChecklistItem[] };
+
+const importChecklist: ChecklistSection[] = [
+  {
+    title: "Standard documents",
+    items: [
+      { key: "import.commercial_invoice", label: "Commercial invoice" },
+      { key: "import.packing_list", label: "Packing list" },
+      { key: "import.bl", label: "Bill of Lading (BL)", only: "sea" },
+      { key: "import.awb", label: "Air Waybill (AWB)", only: "air" },
+      { key: "import.road_waybill", label: "Waybill", only: "road" },
+      { key: "import.tin", label: "Importer TIN / Ghana Card PIN" },
+      {
+        key: "import.company_registration",
+        label: "Importer company registration details",
+      },
+      {
+        key: "import.authorization_letter",
+        label: "Customs clearance authorization letter",
+      },
+      { key: "import.freight_invoice", label: "Freight invoice" },
+      {
+        key: "import.insurance",
+        label: "Marine cargo insurance certificate",
+      },
+      { key: "import.certificate_of_origin", label: "Certificate of Origin" },
+      {
+        key: "import.original_bl_or_telex",
+        label: "Original Bill of Lading or Telex Release confirmation",
+        only: "sea",
+      },
+    ],
+  },
+  {
+    title: "Additional permits and certificates",
+    items: [
+      { key: "import.gsa", label: "Ghana Standards Authority (GSA) approval" },
+      { key: "import.coc", label: "Certificate of Conformity (CoC)" },
+      {
+        key: "import.fda",
+        label: "Food and Drugs Authority (FDA) import permit",
+      },
+      {
+        key: "import.epa",
+        label: "Environmental Protection Authority (EPA) permit",
+      },
+      { key: "import.minerals", label: "Minerals Commission permit" },
+      { key: "import.energy", label: "Energy Commission permit" },
+      {
+        key: "import.free_zones",
+        label: "Ghana Free Zones Authority approval",
+      },
+      {
+        key: "import.veterinary",
+        label: "Veterinary import permit and health certificate",
+      },
+      { key: "import.phytosanitary", label: "Phytosanitary certificate" },
+      { key: "import.msds", label: "Material Safety Data Sheet (MSDS/SDS)" },
+      { key: "import.dangerous_goods", label: "Dangerous Goods Declaration" },
+      { key: "import.exemption", label: "Exemption approval" },
+    ],
+  },
+  {
+    title: "Vehicle imports",
+    items: [
+      {
+        key: "import.vehicle_title",
+        label: "Original vehicle title or ownership certificate",
+      },
+      { key: "import.vehicle_invoice", label: "Vehicle purchase invoice" },
+      { key: "import.vin", label: "Vehicle Identification Number (VIN)" },
+      {
+        key: "import.vehicle_make",
+        label: "Vehicle make, model and year of manufacture",
+      },
+      { key: "import.engine", label: "Engine capacity and fuel type" },
+      { key: "import.salvage", label: "Salvage certificate" },
+    ],
+  },
+];
+
+const exportChecklist: ChecklistSection[] = [
+  {
+    title: "Standard documents and shipping information",
+    items: [
+      { key: "export.commercial_invoice", label: "Commercial invoice" },
+      { key: "export.packing_list", label: "Packing list" },
+      {
+        key: "export.tin",
+        label: "Exporter TIN and company registration details",
+      },
+      {
+        key: "export.registration",
+        label: "Exporter registration with relevant authorities",
+      },
+      {
+        key: "export.authorization_letter",
+        label: "Customs clearance authorization letter",
+      },
+      { key: "export.shipping_instructions", label: "Shipping instructions" },
+      {
+        key: "export.consignee",
+        label: "Consignee full name, address and contact details",
+      },
+      { key: "export.notify_party", label: "Notify party details" },
+      { key: "export.hs_code", label: "Cargo description and HS code" },
+      { key: "export.packages", label: "Total number of packages" },
+      {
+        key: "export.weights",
+        label: "Gross weight, net weight and cargo dimensions",
+      },
+      { key: "export.ports", label: "Port of loading and destination" },
+      { key: "export.booking", label: "Freight booking confirmation" },
+      { key: "export.incoterms", label: "Applicable Incoterms" },
+      {
+        key: "export.vgm",
+        label: "Verified Gross Mass (VGM) for container shipments",
+        only: "sea",
+      },
+    ],
+  },
+  {
+    title: "Additional export certificates and permits",
+    items: [
+      { key: "export.certificate_of_origin", label: "Certificate of Origin" },
+      { key: "export.phytosanitary", label: "Phytosanitary certificate" },
+      {
+        key: "export.fumigation",
+        label: "Fumigation or disinfection certificate",
+      },
+      { key: "export.gsa", label: "Ghana Standards Authority certificate" },
+      { key: "export.fda", label: "FDA export permit" },
+      { key: "export.epa", label: "EPA export permit" },
+      { key: "export.minerals", label: "Minerals Commission export permit" },
+      {
+        key: "export.tree_crops",
+        label: "Tree Crops Development Authority permit",
+      },
+      { key: "export.veterinary", label: "Veterinary health certificate" },
+      { key: "export.dangerous_goods", label: "Dangerous Goods Declaration" },
+      { key: "export.msds", label: "Material Safety Data Sheet (MSDS/SDS)" },
+      { key: "export.insurance", label: "Marine cargo insurance certificate" },
+      {
+        key: "export.destination_permit",
+        label: "Destination country import permit",
+      },
+      {
+        key: "export.preferential_origin",
+        label: "Preferential Certificate of Origin (ECOWAS/AfCFTA)",
+      },
+    ],
+  },
+];
+
+const processedByBjh: ChecklistSection = {
+  title: "Documents processed by BJH Logistics",
+  items: [
+    {
+      key: "bjh.icums_declaration",
+      label: "ICUMS customs declaration / Bill of Entry",
+    },
+    { key: "bjh.assessment", label: "Customs assessment and tax bill" },
+    {
+      key: "bjh.carrier_release",
+      label: "Shipping line or airline release documentation",
+    },
+    {
+      key: "bjh.terminal_release",
+      label: "Port or airport terminal release documentation",
+    },
+    {
+      key: "bjh.examination",
+      label: "Customs examination and inspection arrangements",
+    },
+    { key: "bjh.house_bl", label: "House Bill of Lading", only: "sea" },
+    { key: "bjh.house_awb", label: "House Air Waybill", only: "air" },
+    { key: "bjh.manifest", label: "Cargo manifest" },
+    { key: "bjh.delivery_order", label: "Delivery Order" },
+    { key: "bjh.road_waybill", label: "Road transport waybill" },
+    { key: "bjh.transit", label: "Transit customs documentation" },
+    { key: "bjh.proof_of_delivery", label: "Proof of Delivery (POD)" },
+    {
+      key: "bjh.invoice_receipt",
+      label: "Service invoice and payment receipt",
+    },
+  ],
+};
+
+const serviceLineModes: Record<ServiceLine, FreightMode | null> = {
+  sea_import: "sea",
+  sea_export: "sea",
+  air_import: "air",
+  air_export: "air",
+  road_transport: "road",
+  warehousing: null,
+};
+
+/**
+ * The checklist for a job of this service line: the import or export sheet
+ * (road transport and warehousing have no direction, so only BJH's own
+ * documents), leaving out items for another freight mode.
+ */
+export function jobChecklistFor(
+  serviceLine: ServiceLine,
+): { title: string; items: { key: string; label: string }[] }[] {
+  const mode = serviceLineModes[serviceLine];
+  const sheet = serviceLine.endsWith("_import")
+    ? importChecklist
+    : serviceLine.endsWith("_export")
+      ? exportChecklist
+      : [];
+  return [...sheet, processedByBjh].map((section) => ({
+    title: section.title,
+    items: section.items
+      .filter((item) => !item.only || item.only === mode)
+      .map(({ key, label }) => ({ key, label })),
+  }));
+}
+
+export const checklistUpdateSchema = z.object(
+  {
+    status: z.enum(checklistStatuses, {
+      error: `status must be one of ${checklistStatuses.join(", ")}`,
+    }),
+  },
+  objectError("A checklist update object is required"),
+);
+
 export const quoteBasisKeys = [
   "fixed",
   "per_bl",
