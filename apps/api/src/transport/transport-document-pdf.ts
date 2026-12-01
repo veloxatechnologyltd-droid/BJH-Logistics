@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import { readableText } from "../assets/pdf-text";
 import { drawLogo } from "../assets/logo";
+import { renderFitted } from "../assets/pdf-fit";
 import { renderDeliveryDocumentPdf } from "./delivery-document-pdf";
 import { renderHouseBlPdf } from "./house-bl-pdf";
 import {
@@ -73,15 +74,41 @@ export function renderTransportDocumentPdf(
   ) {
     return renderDeliveryDocumentPdf(input, options);
   }
+  // One that would run onto another page is laid out tighter first.
+  return renderFitted((compact) =>
+    drawTransportDocumentPdf(input, options, compact),
+  );
+}
+
+/** The boxed layout of the air waybill and the manifests. */
+function drawTransportDocumentPdf(
+  input: TransportDocumentPdfInput,
+  options: { compress?: boolean },
+  compact: boolean,
+): Promise<Buffer> {
   const { document, job, settings } = input;
   const issuerName = settings?.issuer.name ?? "Issuer details not configured";
   const title = transportDocumentTitles[document.kind];
   const draftReason = transportDocumentDraftReason(input);
+  // A sea manifest whose B/Ls say which container they are in has one more
+  // column than the portrait sample holds.
+  const manifestLines = transportDocumentFields.sea_manifest.find(
+    (field) => field.key === "manifestLines",
+  );
+  const containerColumn =
+    document.kind === "sea_manifest" &&
+    parseTableRows(
+      document.fields.manifestLines,
+      manifestLines?.columns ?? [],
+    ).some((row) => row.container?.trim());
 
   const doc = new PDFDocument({
     size: "A4",
     // BJH's air manifest sample is a landscape sheet; the others are portrait.
-    layout: document.kind === "air_manifest" ? "landscape" : "portrait",
+    layout:
+      document.kind === "air_manifest" || containerColumn
+        ? "landscape"
+        : "portrait",
     margin: PAGE_MARGIN,
     bufferPages: true,
     compress: options.compress ?? true,
@@ -154,7 +181,7 @@ export function renderTransportDocumentPdf(
     .lineWidth(2.5)
     .strokeColor(PRIMARY)
     .stroke();
-  doc.y += 16;
+  doc.y += compact ? 10 : 16;
 
   const definitions = transportDocumentFields[document.kind];
   const groups = [...new Set(definitions.map((field) => field.group))];
@@ -173,8 +200,10 @@ export function renderTransportDocumentPdf(
     const head = labelHeight(label, boxWidth);
     doc.font("Helvetica").fontSize(BODY);
     return Math.max(
-      38,
-      head + doc.heightOfString(value || " ", { width: boxWidth - 20 }) + 14,
+      compact ? 30 : 38,
+      head +
+        doc.heightOfString(value || " ", { width: boxWidth - 20 }) +
+        (compact ? 8 : 14),
     );
   };
   const drawBox = (
@@ -191,11 +220,13 @@ export function renderTransportDocumentPdf(
       .rect(x, y, boxWidth, height)
       .stroke();
     doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
-    doc.text(label.toUpperCase(), x + 10, y + 8, {
+    const labelTop = y + (compact ? 5 : 8);
+    doc.text(label.toUpperCase(), x + 10, labelTop, {
       width: boxWidth - 20,
       characterSpacing: 0.4,
     });
-    const valueTop = y + 8 + labelHeight(label, boxWidth) + 5;
+    const valueTop =
+      labelTop + labelHeight(label, boxWidth) + (compact ? 2 : 5);
     doc.font("Helvetica").fontSize(BODY).fillColor(INK);
     doc.text(value, x + 10, valueTop, { width: boxWidth - 20 });
   };
@@ -235,8 +266,14 @@ export function renderTransportDocumentPdf(
 
   // A manifest's shipment lines: numbered rows under a header, then a total row.
   const drawColumnsTable = (field: Definition, reserveAfter: number) => {
-    const columns = field.columns ?? [];
-    const rows = parseTableRows(document.fields[field.key], columns);
+    const rows = parseTableRows(
+      document.fields[field.key],
+      field.columns ?? [],
+    );
+    const columns = (field.columns ?? []).filter(
+      (column) =>
+        !column.optional || rows.some((row) => row[column.key]?.trim()),
+    );
     if (rows.length === 0) {
       drawRow([{ ...field, columns: undefined }]);
       return;
@@ -263,11 +300,20 @@ export function renderTransportDocumentPdf(
         ? number.toLocaleString("en-US", { maximumFractionDigits: 3 })
         : value;
     };
-    const measure = (texts: string[], font: string, size: number) => {
+    // Headers are measured as drawn: upper case and spaced out.
+    const measure = (
+      texts: string[],
+      font: string,
+      size: number,
+      header = false,
+    ) => {
       doc.font(font).fontSize(size);
       return Math.max(
         ...texts.map((text, index) =>
-          doc.heightOfString(text || " ", { width: cells[index].w - pad * 2 }),
+          doc.heightOfString((header ? text.toUpperCase() : text) || " ", {
+            width: cells[index].w - pad * 2,
+            characterSpacing: header ? 0.4 : 0,
+          }),
         ),
       );
     };
@@ -278,7 +324,8 @@ export function renderTransportDocumentPdf(
     ) => {
       const font = kind === "body" ? "Helvetica" : "Helvetica-Bold";
       const size = kind === "header" ? LABEL : BODY;
-      const height = measure(texts, font, size) + 10;
+      const height =
+        measure(texts, font, size, kind === "header") + (compact ? 6 : 10);
       if (doc.y + height + reserve > bottom()) {
         doc.addPage();
         if (kind !== "header") drawLine(headerTexts, "header", 0);
@@ -297,7 +344,7 @@ export function renderTransportDocumentPdf(
         doc.text(
           kind === "header" ? text.toUpperCase() : text,
           x + pad,
-          y + 5,
+          y + (compact ? 3 : 5),
           {
             width: cells[index].w - pad * 2,
             align: cells[index].align,
@@ -313,7 +360,8 @@ export function renderTransportDocumentPdf(
       column.sum ? sumTableColumn(rows, column.key) : null,
     );
     const hasTotal = totals.some((value) => value !== null);
-    const firstHeight = measure(headerTexts, "Helvetica-Bold", LABEL) + 10;
+    const firstHeight =
+      measure(headerTexts, "Helvetica-Bold", LABEL, true) + 10;
     if (doc.y + firstHeight + 40 > bottom()) doc.addPage();
     drawLine(headerTexts, "header", 0);
     rows.forEach((row, index) => {
@@ -366,7 +414,11 @@ export function renderTransportDocumentPdf(
     };
     for (const field of inGroup) {
       if (field.columns) {
-        flush();
+        // A table under a row of boxes keeps a gap from them.
+        if (buffer.length > 0) {
+          flush();
+          doc.y += gap;
+        }
         drawColumnsTable(
           field,
           field === definitions[definitions.length - 1] ? lastReserve : 0,
@@ -394,7 +446,7 @@ export function renderTransportDocumentPdf(
       buffer.push(field);
     }
     flush();
-    doc.y += 6;
+    doc.y += compact ? 3 : 6;
   }
 
   if (certification) {

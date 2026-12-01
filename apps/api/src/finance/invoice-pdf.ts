@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { renderFitted } from "../assets/pdf-fit";
 import { readableText } from "../assets/pdf-text";
 import { pickBankAccounts } from "@bjh/contracts";
 import type { BusinessSettings, InvoiceShipment } from "@bjh/contracts";
@@ -9,6 +10,7 @@ import type {
 } from "../database/database.port";
 import {
   drawPaymentDetails,
+  paymentBankCount,
   paymentDetailsHeight,
 } from "../settings/bank-details-pdf";
 import { amountInWords } from "./amount-words";
@@ -91,6 +93,15 @@ export function renderInvoicePdf(
   input: InvoicePdfInput,
   options: { compress?: boolean } = {},
 ): Promise<Buffer> {
+  // An invoice that would run onto another page is laid out tighter first.
+  return renderFitted((compact) => drawInvoicePdf(input, options, compact));
+}
+
+function drawInvoicePdf(
+  input: InvoicePdfInput,
+  options: { compress?: boolean },
+  compact: boolean,
+): Promise<Buffer> {
   const { invoice, settings } = input;
   const issuerName = settings?.issuer.name ?? "Issuer details not configured";
 
@@ -106,7 +117,7 @@ export function renderInvoicePdf(
   });
   readableText(doc);
   const done = collect(doc);
-  drawInvoice(doc, input);
+  drawInvoice(doc, input, compact);
   const range = doc.bufferedPageRange();
   markInvoicePages(doc, input, range.start, range.count, range.count);
   doc.end();
@@ -234,21 +245,35 @@ export function shipmentRows(
   return rows.filter(([, value]) => value !== "");
 }
 
-/** Draws one invoice from the top of the current page (and onto new ones). */
-function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
+/**
+ * Draws one invoice from the top of the current page (and onto new ones).
+ * `compact` closes up the gaps and cell padding so it needs fewer pages.
+ */
+function drawInvoice(
+  doc: PDFKit.PDFDocument,
+  input: InvoicePdfInput,
+  compact = false,
+): void {
   const { invoice, customer, settings } = input;
   const issuerName = settings?.issuer.name ?? "Issuer details not configured";
   const left = PAGE_MARGIN;
   const width = doc.page.width - PAGE_MARGIN * 2;
-  const bottom = () => doc.page.height - PAGE_MARGIN - FOOTER_SPACE;
+  // The footer sits 34pt from the foot; a tight layout runs to just above it.
+  const bottom = () =>
+    compact
+      ? doc.page.height - 46
+      : doc.page.height - PAGE_MARGIN - FOOTER_SPACE;
+  // Cell padding (top and bottom together) and the gap above a heading.
+  const pad = compact ? 6 : 12;
+  const gap = compact ? 4 : 8;
   const ensure = (height: number) => {
     if (doc.y + height > bottom()) doc.addPage();
   };
   const heading = (title: string) => {
     ensure(40);
     doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
-    doc.text(title, left, doc.y + 8, { width, characterSpacing: 0.5 });
-    doc.y += 4;
+    doc.text(title, left, doc.y + gap, { width, characterSpacing: 0.5 });
+    doc.y += gap / 2;
   };
 
   // Logo on the left, the issuer's details beside it.
@@ -268,7 +293,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
   for (const row of contact) {
     doc.text(String(row), textX, doc.y + 2, { width: width * 0.4 });
   }
-  doc.y = Math.max(doc.y, PAGE_MARGIN + logoHeight) + 10;
+  doc.y = Math.max(doc.y, PAGE_MARGIN + logoHeight) + (compact ? 4 : 10);
 
   // Title, then the invoice's own details.
   doc.font("Helvetica-Bold").fontSize(26).fillColor("#000000");
@@ -301,7 +326,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
   if (invoice.dueDate) {
     detail("Due date:", formatDate(invoice.dueDate), left + 330, dateLine);
   }
-  doc.y = dateLine + 18;
+  doc.y = dateLine + (compact ? 14 : 18);
 
   // Bill to.
   heading("BILL TO");
@@ -338,7 +363,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
           ...pair.map(([, value]) =>
             doc.heightOfString(value, { width: half - partyLabelWidth - 20 }),
           ),
-        ) + 12;
+        ) + pad;
       ensure(rowHeight);
       const y = doc.y;
       [0, 1].forEach((column) => {
@@ -357,9 +382,11 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
           .stroke();
         if (!cell) return;
         doc.font("Helvetica-Bold").fontSize(TEXT).fillColor("#000000");
-        doc.text(cell[0], x + 10, y + 6, { width: partyLabelWidth - 20 });
+        doc.text(cell[0], x + 10, y + pad / 2, {
+          width: partyLabelWidth - 20,
+        });
         doc.font("Helvetica").fillColor("#000000");
-        doc.text(cell[1], x + partyLabelWidth + 10, y + 6, {
+        doc.text(cell[1], x + partyLabelWidth + 10, y + pad / 2, {
           width: half - partyLabelWidth - 20,
         });
       });
@@ -369,7 +396,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
     for (const [label, value] of rows) {
       doc.font("Helvetica").fontSize(TEXT);
       const rowHeight =
-        doc.heightOfString(value, { width: width - labelWidth - 20 }) + 12;
+        doc.heightOfString(value, { width: width - labelWidth - 20 }) + pad;
       ensure(rowHeight);
       const y = doc.y;
       doc
@@ -382,9 +409,9 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
         .rect(left, y, width, rowHeight)
         .stroke();
       doc.font("Helvetica-Bold").fontSize(TEXT).fillColor("#000000");
-      doc.text(label, left + 10, y + 6, { width: labelWidth - 20 });
+      doc.text(label, left + 10, y + pad / 2, { width: labelWidth - 20 });
       doc.font("Helvetica").fillColor("#000000");
-      doc.text(value, left + labelWidth + 10, y + 6, {
+      doc.text(value, left + labelWidth + 10, y + pad / 2, {
         width: width - labelWidth - 20,
       });
       doc.y = y + rowHeight;
@@ -419,7 +446,8 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
     const height =
       options.height ??
       doc.heightOfString(texts[0] || " ", { width: columns[0].width - 20 }) +
-        16;
+        pad +
+        (compact ? 2 : 4);
     ensure(height);
     const y = doc.y;
     columns.forEach((column, index) => {
@@ -429,7 +457,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
       else doc.strokeColor(BORDER).stroke();
       doc.font(options.bold ? "Helvetica-Bold" : "Helvetica").fontSize(TEXT);
       doc.fillColor("#000000");
-      doc.text(texts[index] ?? "", x + 10, y + 6, {
+      doc.text(texts[index] ?? "", x + 10, y + pad / 2, {
         width: column.width - 20,
         align: index >= last ? "right" : "left",
       });
@@ -455,7 +483,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
     tableRow(cells, {
       bold: strong,
       fill: strong ? CANVAS : undefined,
-      height: 24,
+      height: compact ? 18 : 24,
     });
   };
   const taxableMinor = invoice.lines
@@ -481,7 +509,7 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
   }
   doc.font("Helvetica-Bold").fontSize(10).fillColor("#000000");
   ensure(24);
-  doc.text("Amount in words: ", left, doc.y + 10, {
+  doc.text("Amount in words: ", left, doc.y + gap + 2, {
     continued: true,
     width,
   });
@@ -502,21 +530,30 @@ function drawInvoice(doc: PDFKit.PDFDocument, input: InvoicePdfInput): void {
   const bank =
     invoice.bankAccounts ??
     pickBankAccounts(settings?.bankAccounts ?? [], invoice.currency);
+  const paymentNote = `Please quote the invoice number when making payment and send the payment confirmation to ${issuerName}.`;
   if (bank.length > 0) {
     // The heading never sits alone at the foot of a page.
-    ensure(40 + paymentDetailsHeight(bank));
+    ensure(gap * 2 + 24 + paymentDetailsHeight(bank));
     heading("PAYMENT DETAILS");
     doc.y += 4;
-    doc.y += drawPaymentDetails(doc, bank, left, doc.y, width);
+    const boxTop = doc.y;
+    const boxBottom =
+      boxTop + drawPaymentDetails(doc, bank, left, boxTop, width);
+    doc.y = boxBottom;
+    // One bank box fills the left half: the note sits beside it.
+    if (paymentBankCount(bank) === 1) {
+      doc.font("Helvetica").fontSize(10).fillColor("#000000");
+      doc.text(paymentNote, left + width / 2 + 16, boxTop + 8, {
+        width: width / 2 - 16,
+      });
+      doc.x = left;
+      doc.y = Math.max(doc.y, boxBottom);
+      return;
+    }
   }
   doc.font("Helvetica").fontSize(10).fillColor("#000000");
   ensure(40);
-  doc.text(
-    `Please quote the invoice number when making payment and send the payment confirmation to ${issuerName}.`,
-    left,
-    doc.y + 14,
-    { width },
-  );
+  doc.text(paymentNote, left, doc.y + (compact ? 6 : 14), { width });
 }
 
 /**

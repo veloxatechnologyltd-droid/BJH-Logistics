@@ -83,7 +83,7 @@ export function JobTransportDocuments({
         .filter((field) => field.columns)
         .map((field) => [
           field.key,
-          parseDocumentTableRows(kind, field, fields[field.key]),
+          parseDocumentTableRows(kind, field, fields[field.key], fields),
         ]),
     );
 
@@ -138,7 +138,15 @@ export function JobTransportDocuments({
       const input = {
         documentNumber: editing.number.trim() || undefined,
         fields: {
-          ...editing.fields,
+          // Only this document's fields: a key it no longer has (such as an
+          // older delivery order's seals, now in its containers) is refused.
+          ...Object.fromEntries(
+            Object.entries(editing.fields).filter(([key]) =>
+              transportDocumentFields[editing.kind].some(
+                (field) => field.key === key,
+              ),
+            ),
+          ),
           ...Object.fromEntries(
             transportDocumentFields[editing.kind]
               .filter((field) => field.columns)
@@ -347,7 +355,7 @@ export function JobTransportDocuments({
                         }
                         type="button"
                       >
-                        {field.key === "containers"
+                        {field.label === "Containers"
                           ? "Add container"
                           : "Add line"}
                       </button>

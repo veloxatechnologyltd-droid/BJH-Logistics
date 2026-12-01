@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pdfPageCount } from "../src/assets/pdf-fit";
 import type {
   CustomerCompanyRecord,
   JobRecord,
@@ -754,4 +755,79 @@ test("an invoice with no job prints its shipment details and bills the client", 
     assert.ok(text.includes(expected), `missing: ${expected}`);
   }
   assert.ok(!text.includes("Job file"));
+});
+
+test("an invoice with full shipment details, four charges and the payment details fits on one page", async () => {
+  const file = await renderInvoicePdf(
+    {
+      invoice: invoice({
+        currency: "USD",
+        bankAccounts: [usdAccount],
+        notes: null,
+        taxLines: [],
+        paidMinor: 0,
+        lines: [
+          { description: "Ocean freight", amountMinor: 547000, taxable: true },
+          {
+            description: "ISPS - Vessel security surcharge",
+            amountMinor: 1400,
+            taxable: true,
+          },
+          {
+            description: "Documentation fee",
+            amountMinor: 7500,
+            taxable: true,
+          },
+          {
+            description: "Terminal handling",
+            amountMinor: 32000,
+            taxable: true,
+          },
+        ],
+        subtotalMinor: 587900,
+        totalMinor: 587900,
+        shipment: {
+          shipper:
+            "Synthetic Shipper Ltd\nBlock 5, near the station\nCommunity 5, Tema, Ghana\nTel: +233 000 000 000",
+          consignee:
+            "Synthetic Consignee S.A\nRUC 0000000-0\nAv. Example 1234, Asuncion",
+          notifyParty:
+            "Synthetic Notify LLC\n1 Operations Way, Miami FL\nops@example.test",
+          freightForwarder: "Example Forwarding Ltd\nHarbour Roundabout, Tema",
+          billOfLading: "SYN0161372",
+          billOfLadingDate: "2026-09-01",
+          waybillNumber: "SYN/WB/2026/0042",
+          vessel: "SYNTHETIC VESSEL",
+          voyage: "ER5070N19",
+          callDate: "2026-09-04",
+          placeOfReceipt: "Tema depot",
+          portOfLoading: "Tema",
+          portOfDischarge: "Asuncion",
+          placeOfDelivery: "Asuncion depot",
+          containerNumbers: "SYNU7412025, SYNU1234567",
+          containerType: "2 x 40HC",
+          sealNumbers: "S123, S456",
+          commodityCode: "640299",
+          goods: "Footwear with outer soles of rubber, plastics, leather",
+          otherReferences: "Booking: ER5070N19-01",
+          packages: "1,200",
+          weightKg: "24,500",
+          volumeCbm: "134",
+        },
+      }),
+      job,
+      customer,
+      settings,
+    },
+    { compress: false },
+  );
+  assert.equal(pdfPageCount(file), 1);
+  const text = pdfText(file);
+  for (const expected of [
+    "SHIPMENT DETAILS",
+    "PAYMENT DETAILS",
+    "Please quote",
+  ]) {
+    assert.ok(text.includes(expected), `missing: ${expected}`);
+  }
 });

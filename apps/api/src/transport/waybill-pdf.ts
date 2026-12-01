@@ -211,15 +211,19 @@ export function renderWaybillPdf(
     60,
   );
 
-  // Receiver and signature blocks are pinned to the foot of the page.
-  const fieldGap = 27;
+  // Receiver and signature blocks are pinned to the foot of the page. Their
+  // line spacing gives way (27pt down to 20pt) so all of it fits on one page.
+  const signatureHeight = 60;
+  const minCargoHeight = 44;
+  const room =
+    bottom - doc.y - 12 - 28 - minCargoHeight - 16 - 24 - 16 - signatureHeight;
+  const fieldGap = Math.max(20, Math.min(27, Math.floor(room / 5)));
   const receiverHeight = 24 + fieldGap * 5;
-  const signatureHeight = 72;
-  const footTop = bottom - signatureHeight - 26 - receiverHeight;
+  const footTop = bottom - signatureHeight - 16 - receiverHeight;
 
   // Cargo table, as in the air waybill: packages, weight, description. Its
   // box stretches down to the receiver block.
-  doc.y += 16;
+  doc.y += 12;
   const columns = [
     { title: "No. of packages", width: width * 0.18 },
     { title: "Gross weight (kg)", width: width * 0.2 },
@@ -244,9 +248,9 @@ export function renderWaybillPdf(
   doc.font("Helvetica").fontSize(BODY);
   const cargoTop = headerY + 28;
   const cargoHeight = Math.max(
-    60,
+    minCargoHeight,
     doc.heightOfString(cargo[2], { width: columns[2].width - 16 }) + 20,
-    footTop - 22 - cargoTop,
+    footTop - 16 - cargoTop,
   );
   x = left;
   cargo.forEach((text, index) => {
@@ -265,7 +269,12 @@ export function renderWaybillPdf(
       .lineTo(x, cargoTop + cargoHeight)
       .stroke();
   }
-  doc.y = Math.max(cargoTop + cargoHeight + 22, footTop);
+  doc.y = Math.max(cargoTop + cargoHeight + 16, footTop);
+  // A very long description: receiver and signatures go on together overleaf.
+  if (doc.y + receiverHeight + 16 + signatureHeight > bottom) {
+    doc.addPage();
+    doc.y = PAGE_MARGIN;
+  }
 
   // Receiver block, worded as in the client's proof-of-delivery sample.
   doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
@@ -312,7 +321,7 @@ export function renderWaybillPdf(
   }
 
   // Issuer and driver signatures.
-  const signatureTop = Math.max(doc.y + 26, bottom - signatureHeight);
+  const signatureTop = Math.max(doc.y + 16, bottom - signatureHeight);
   const half = width / 2 - 14;
   [
     [`For ${issuerName}`, left],
@@ -320,7 +329,7 @@ export function renderWaybillPdf(
   ].forEach(([title, sx]) => {
     doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
     doc.text(String(title), Number(sx), signatureTop, { width: half });
-    const y = signatureTop + 52;
+    const y = signatureTop + 40;
     doc
       .moveTo(Number(sx), y)
       .lineTo(Number(sx) + half, y)

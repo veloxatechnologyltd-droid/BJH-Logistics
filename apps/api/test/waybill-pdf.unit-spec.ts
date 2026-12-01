@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pdfPageCount } from "../src/assets/pdf-fit";
 import type {
   DeliveryRecord,
   JobPartyRecord,
@@ -162,4 +163,22 @@ test("a delivered waybill prints the recorded receiver", async () => {
 test("missing settings fall back to a visible placeholder, not a guess", async () => {
   const text = pdfText(await render(delivery()));
   assert.ok(text.includes("Issuer details not configured"));
+});
+
+test("a waybill fits on one page, its signatures included", async () => {
+  // Before, the fixed layout ran past the foot and split onto three pages.
+  const file = await render(delivery());
+  assert.equal(pdfPageCount(file), 1);
+  assert.ok(pdfText(file).includes("Driver"));
+});
+
+test("the longest cargo description moves the receiver and signatures over together", async () => {
+  // 500 characters, the most a delivery takes.
+  const cargoDescription = "Synthetic mixed cargo of household goods, "
+    .repeat(12)
+    .slice(0, 500);
+  const file = await render(delivery({ cargoDescription }));
+  assert.equal(pdfPageCount(file), 2);
+  const text = pdfText(file);
+  assert.ok(text.includes("GOODS RECEIVED") && text.includes("Driver"));
 });

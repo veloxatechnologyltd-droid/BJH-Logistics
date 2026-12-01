@@ -546,9 +546,11 @@ test("a sea cargo manifest starts from the job, is issued, and is refused on an 
   const prefill = await json<Prefill>(
     await get(`${base()}/prefill?kind=sea_manifest`),
   );
-  // One manifest per container: the container number is its number.
+  // One container: the container number is its number.
   assert.equal(prefill.documentNumber, "SYNU1234568");
-  assert.equal(prefill.fields.containerNumber, "SYNU1234568");
+  assert.deepEqual(JSON.parse(prefill.fields.containerNumber), [
+    { number: "SYNU1234568", seal: "002686" },
+  ]);
   assert.equal(prefill.fields.masterReference, "SYNBK00042");
   assert.equal(
     prefill.fields.shipper,
@@ -630,8 +632,10 @@ test("a delivery order and a proof of delivery start from the B/L, and belong to
   // Numbered after the house B/L reference; the date is today's.
   assert.equal(order.documentNumber, "BJH/DO/SYN-HBL-0001");
   assert.equal(order.fields.blNumber, "SYN-HBL-0001");
-  assert.equal(order.fields.container, "SYNU1234568");
-  assert.equal(order.fields.seals, "002686");
+  assert.deepEqual(JSON.parse(order.fields.container), [
+    { number: "SYNU1234568", seal: "002686" },
+  ]);
+  assert.equal(order.fields.seals, undefined);
   assert.equal(order.fields.consignee, "Synthetic Consignee LLC\nDoral, USA");
   assert.match(order.fields.issueDate, /^\d{2} [A-Z][a-z]+ \d{4}$/);
   assert.equal(order.fields.notifyParty, undefined);

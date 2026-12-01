@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { renderFitted } from "../assets/pdf-fit";
 import { readableText } from "../assets/pdf-text";
 import { drawLogo } from "../assets/logo";
 import {
@@ -47,6 +48,15 @@ const blank = "_".repeat(34);
 export function renderHouseBlPdf(
   input: TransportDocumentPdfInput,
   options: { compress?: boolean } = {},
+): Promise<Buffer> {
+  // A B/L that would run onto another page is laid out tighter first.
+  return renderFitted((compact) => drawHouseBlPdf(input, options, compact));
+}
+
+function drawHouseBlPdf(
+  input: TransportDocumentPdfInput,
+  options: { compress?: boolean },
+  compact: boolean,
 ): Promise<Buffer> {
   const { document, settings } = input;
   const fields = document.fields;
@@ -103,7 +113,7 @@ export function renderHouseBlPdf(
     .lineWidth(0.8)
     .strokeColor(BORDER)
     .stroke();
-  doc.y += 10;
+  doc.y += compact ? 6 : 10;
 
   doc.font("Helvetica-Bold").fontSize(22).fillColor(PRIMARY);
   doc.text("HOUSE BILL OF LADING", left, doc.y, { width });
@@ -114,7 +124,7 @@ export function renderHouseBlPdf(
       characterSpacing: 0.3,
     });
   }
-  doc.y += 12;
+  doc.y += compact ? 8 : 12;
 
   // A box with a small label and lines of text; empty lines show a rule to
   // write on, as in the sample.
@@ -137,7 +147,8 @@ export function renderHouseBlPdf(
       (sum, line) => sum + doc.heightOfString(line, { width: half - 20 }) + 3,
       0,
     );
-    return Math.max(box.compact ? 34 : 40, SMALL + 15 + body);
+    const least = compact ? (box.compact ? 30 : 34) : box.compact ? 34 : 40;
+    return Math.max(least, SMALL + 15 + body);
   };
   const drawBox = (box: Box, x: number, y: number, height: number) => {
     doc.lineWidth(0.8).strokeColor(BORDER).rect(x, y, half, height).stroke();
@@ -222,7 +233,7 @@ export function renderHouseBlPdf(
     doc.font("Helvetica").fontSize(TEXT).fillColor(INK);
     doc.text(`Description of goods: ${fields.goods}`, left, doc.y, { width });
   }
-  doc.y += 8;
+  doc.y += compact ? 5 : 8;
 
   const share = width / columns.reduce((sum, column) => sum + column.width, 0);
   const cells = columns.map((column) => ({
@@ -249,7 +260,7 @@ export function renderHouseBlPdf(
   ) => {
     const font = kind === "body" ? "Helvetica" : "Helvetica-Bold";
     const size = kind === "header" ? 10 : TEXT;
-    const height = measure(texts, font, size) + 12;
+    const height = measure(texts, font, size) + (compact ? 7 : 12);
     if (doc.y + height + reserve > bottom()) {
       doc.addPage();
       if (kind !== "header") drawLine(headerTexts, "header", false);
@@ -268,7 +279,7 @@ export function renderHouseBlPdf(
       .fillColor(kind === "header" ? WHITE : INK);
     let x = left;
     texts.forEach((text, index) => {
-      doc.text(text, x + pad, y + 6, {
+      doc.text(text, x + pad, y + (compact ? 3.5 : 6), {
         width: cells[index].w - pad * 2,
         align: cells[index].right ? "right" : "left",
       });
@@ -313,7 +324,7 @@ export function renderHouseBlPdf(
     doc.font("Helvetica-Bold").fontSize(TEXT).fillColor(PRIMARY);
     doc.text(`Total packages in words: ${words}`, left, doc.y + 8, { width });
   }
-  doc.y += 14;
+  doc.y += compact ? 8 : 14;
 
   // The terms boxes and the signature stay together on one page.
   ensure(2 * 34 + 76);
@@ -355,8 +366,11 @@ export function renderHouseBlPdf(
     );
   }
 
-  // Signature line at the foot of the last page.
-  const signatureTop = Math.max(doc.y + 14, bottom() - (isDraft ? 62 : 44));
+  // Signature line at the foot of the last page; on a new one, whole, when
+  // the page is full (drawn past the margin it would split over two pages).
+  const signatureSpace = isDraft ? 62 : 44;
+  if (doc.y + 14 > bottom() - signatureSpace) doc.addPage();
+  const signatureTop = Math.max(doc.y + 14, bottom() - signatureSpace);
   doc.font("Helvetica-Bold").fontSize(TEXT).fillColor(PRIMARY);
   doc.text(`For ${issuerName}`, left, signatureTop + 14, { width: half });
   const lineX = left + half + 10;

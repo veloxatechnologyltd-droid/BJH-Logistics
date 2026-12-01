@@ -536,7 +536,9 @@ function drawReceipt(
     { width },
   );
 
-  // Received-by signature, at the foot of the page.
+  // Received-by signature, at the foot of the page; on a new one, whole,
+  // when the page is full.
+  if (doc.y + 40 > bottom - 72) doc.addPage();
   const signatureTop = Math.max(doc.y + 40, bottom - 72);
   doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
   doc.text(`Received for ${issuerName}`, left, signatureTop, {

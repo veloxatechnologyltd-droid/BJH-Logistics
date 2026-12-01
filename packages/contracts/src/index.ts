@@ -2542,6 +2542,8 @@ export interface TableColumn {
   sum?: boolean;
   /** Share of the table width, relative to the other columns. */
   width: number;
+  /** Left off the printed table when no row fills it. */
+  optional?: boolean;
 }
 
 export interface TransportDocumentField {
@@ -2567,6 +2569,25 @@ const blContainerColumns: TableColumn[] = [
   { key: "grossWeight", label: "Gross wt. (kg)", sum: true, width: 1.1 },
   { key: "volume", label: "Volume (CBM)", sum: true, width: 1 },
 ];
+
+/** The containers on a manifest, delivery order or proof of delivery. */
+const containerColumns: TableColumn[] = [
+  { key: "number", label: "Container number", width: 1.5 },
+  { key: "size", label: "Size / type", width: 1 },
+  { key: "seal", label: "Seal no.", width: 1 },
+];
+
+/**
+ * The delivery order's and proof of delivery's containers. They were one
+ * `container` text and one `seals` text; the key is kept so saved ones load
+ * (see `parseDocumentTableRows`).
+ */
+const containersTable: TransportDocumentField = {
+  key: "container",
+  label: "Containers",
+  group: "Shipment",
+  columns: containerColumns,
+};
 
 const line = (key: string, label: string, group: string) => ({
   key,
@@ -2705,8 +2726,14 @@ export const transportDocumentFields: Record<
     block("consignee", "Consignee", "Parties"),
     line("masterReference", "MBL", "Shipment"),
     line("vessel", "Vessel and voyage", "Shipment"),
-    line("containerNumber", "Container number", "Shipment"),
     line("totalPackages", "Total packages", "Shipment"),
+    // Was one container number; the key is kept so saved manifests load.
+    {
+      key: "containerNumber",
+      label: "Containers",
+      group: "Shipment",
+      columns: containerColumns,
+    },
     {
       key: "manifestLines",
       label: "Shipment details",
@@ -2715,6 +2742,8 @@ export const transportDocumentFields: Record<
         { key: "shipper", label: "Shipper", multiline: true, width: 2 },
         { key: "consignee", label: "Consignee", multiline: true, width: 1.8 },
         { key: "blNumber", label: "BL number", width: 2.7 },
+        // Which container the B/L's cargo is in, when there are several.
+        { key: "container", label: "Container", width: 1.8, optional: true },
         {
           key: "description",
           label: "Item description",
@@ -2738,8 +2767,7 @@ export const transportDocumentFields: Record<
     line("portOfLoading", "Port of loading", "Shipment"),
     line("portOfDischarge", "Port of discharge", "Shipment"),
     line("placeOfDelivery", "Place of delivery", "Shipment"),
-    line("container", "Container / size", "Shipment"),
-    line("seals", "Seal number", "Shipment"),
+    containersTable,
     line("packages", "Packages", "Shipment"),
     line("grossWeight", "Gross weight (kg)", "Shipment"),
     line("volume", "Volume (CBM)", "Shipment"),
@@ -2756,8 +2784,7 @@ export const transportDocumentFields: Record<
     line("vesselVoyage", "Vessel / voyage", "Shipment"),
     line("portOfLoading", "Port of loading", "Shipment"),
     line("portOfDischarge", "Port of discharge", "Shipment"),
-    line("container", "Container / size", "Shipment"),
-    line("seals", "Seal number", "Shipment"),
+    containersTable,
     line("packages", "Packages on the B/L", "Shipment"),
     line("grossWeight", "Gross weight (kg)", "Shipment"),
     line("volume", "Volume (CBM)", "Shipment"),
@@ -2933,9 +2960,39 @@ export function parseDocumentTableRows(
   kind: TransportDocumentKind,
   field: TransportDocumentField,
   value: string | undefined,
+  /** The document's other fields: older delivery documents kept seals apart. */
+  fields: Record<string, string | undefined> = {},
 ): TableRow[] {
   const columns = field.columns ?? [];
   const text = (value ?? "").trim();
+  // A delivery order or proof of delivery saved before containers were a
+  // table: `MSKU1234567, MSKU7654321` with the seals, in the same order, in
+  // `seals`. When the counts differ the seals all go on the first row.
+  if (
+    (kind === "delivery_order" || kind === "proof_of_delivery") &&
+    field.key === "container" &&
+    !text.startsWith("[")
+  ) {
+    const split = (raw: string | undefined) =>
+      (raw ?? "")
+        .split(/[,\n]/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+    const numbers = split(text);
+    const seals = split(fields.seals);
+    if (numbers.length === 0 && seals.length === 0) return [];
+    const rows = (numbers.length ? numbers : [""]).map((number) => ({
+      number,
+      size: "",
+      seal: "",
+    }));
+    if (seals.length === rows.length) {
+      rows.forEach((row, index) => (row.seal = seals[index]));
+    } else {
+      rows[0].seal = seals.join(", ");
+    }
+    return rows;
+  }
   if (
     kind === "house_bl" &&
     field.key === "containers" &&
