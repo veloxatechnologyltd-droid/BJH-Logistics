@@ -1,7 +1,11 @@
 import PDFDocument from "pdfkit";
 import { readableText } from "../assets/pdf-text";
 import { drawLogo } from "../assets/logo";
-import { transportDocumentTitles } from "@bjh/contracts";
+import {
+  parseDocumentTableRows,
+  transportDocumentFields,
+  transportDocumentTitles,
+} from "@bjh/contracts";
 import type { TransportDocumentPdfInput } from "./transport-document-pdf";
 
 // Same palette as the other PDFs.
@@ -241,6 +245,25 @@ export function renderDeliveryDocumentPdf(
     ? withUnit(fields.grossWeight, "kg")
     : null;
   const volumeText = fields.volume ? withUnit(fields.volume, "CBM") : null;
+  // One line per container: "MSKU1234567 | 40ft HC | Seal: 002686".
+  const containerField = transportDocumentFields[document.kind].find(
+    (field) => field.key === "container",
+  );
+  const containerLines: Line[] = containerField
+    ? parseDocumentTableRows(
+        document.kind,
+        containerField,
+        fields.container,
+        fields,
+      ).map((row) => ({
+        text: joined(
+          [row.number, row.size, row.seal ? `Seal: ${row.seal}` : null],
+          " | ",
+        ),
+      }))
+    : [];
+  const containersLabel =
+    containerLines.length > 1 ? "Containers" : "Container";
 
   if (isOrder) {
     detail([
@@ -286,8 +309,7 @@ export function renderDeliveryDocumentPdf(
           joined([fields.portOfLoading, fields.portOfDischarge], " / "),
         ),
         one("Place of delivery", fields.placeOfDelivery),
-        one("Container / size", fields.container),
-        one("Seal number", fields.seals),
+        { label: containersLabel, lines: containerLines },
         one(
           "Packages / gross weight / volume",
           joined([packagesText, weightText, volumeText], " / "),
@@ -351,20 +373,7 @@ export function renderDeliveryDocumentPdf(
           label: "Vessel and route",
           lines: [{ text: joined([fields.vesselVoyage, route], " | ") }],
         },
-        {
-          label: "Container and seal",
-          lines: [
-            {
-              text: joined(
-                [
-                  fields.container,
-                  fields.seals ? `Seal: ${fields.seals}` : null,
-                ],
-                " | ",
-              ),
-            },
-          ],
-        },
+        { label: containersLabel, lines: containerLines },
         {
           label: "Cargo description",
           lines: lines(fields.cargoDescription).map((text) => ({ text })),

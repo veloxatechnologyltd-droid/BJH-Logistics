@@ -77,6 +77,41 @@ test("each container carries its own goods, packages, weight and volume", () => 
   assert.equal(sumTableColumn(rows, "volume"), "3.5");
 });
 
+test("an older delivery order's container and seal texts open as one row per container", () => {
+  for (const kind of ["delivery_order", "proof_of_delivery"] as const) {
+    const field = transportDocumentFields[kind].find(
+      (item) => item.key === "container",
+    )!;
+    assert.deepEqual(
+      parseDocumentTableRows(kind, field, "MSKU1234567, TGHU7654321", {
+        seals: "A100, B200",
+      }),
+      [
+        { number: "MSKU1234567", size: "", seal: "A100" },
+        { number: "TGHU7654321", size: "", seal: "B200" },
+      ],
+    );
+    // Seals that do not pair up stay together on the first container.
+    assert.deepEqual(
+      parseDocumentTableRows(kind, field, "MSKU1234567 / 1 x 40HQ", {
+        seals: "A100, B200",
+      }),
+      [{ number: "MSKU1234567 / 1 x 40HQ", size: "", seal: "A100, B200" }],
+    );
+    assert.deepEqual(parseDocumentTableRows(kind, field, "", {}), []);
+  }
+});
+
+test("a sea manifest saved with one container number opens as one container row", () => {
+  const field = transportDocumentFields.sea_manifest.find(
+    (item) => item.key === "containerNumber",
+  )!;
+  assert.deepEqual(
+    parseDocumentTableRows("sea_manifest", field, "FFAU6772555"),
+    [{ number: "FFAU6772555", size: "", seal: "" }],
+  );
+});
+
 test("package counts are written in words", () => {
   assert.equal(packagesInWords(10), "TEN (10) PACKAGES");
   assert.equal(packagesInWords(1), "ONE (1) PACKAGE");

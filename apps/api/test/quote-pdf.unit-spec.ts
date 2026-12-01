@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pdfPageCount } from "../src/assets/pdf-fit";
 import type {
   QuoteLineRecord,
   QuoteRecord,
@@ -416,4 +417,80 @@ test("a quote prints the bank account chosen for it, else the one in its currenc
     ),
   );
   assert.ok(!none.includes("PAYMENT DETAILS"));
+});
+
+// The standard wording of a real (synthetic) quote: with one charge, the
+// payment details and the signatures used to spill onto a second page.
+const standardWording = {
+  intro:
+    "BJH Logistics is pleased to provide this quotation for the clearance and delivery of your shipment. The charges below are based on the details you shared with us.",
+  atCostNote:
+    'Charges marked "at cost" are third-party charges (shipping line, port, customs) and are payable at the actual amount invoiced, with receipts provided.',
+  procedureSteps: [
+    "Document review: BJH receives and checks your shipping documents",
+    "Customs declaration: BJH lodges the declaration and pays duties on your behalf",
+    "Examination and release: the cargo is examined where required and released",
+    "Delivery: the cargo is delivered to your premises",
+  ],
+  requiredDocuments: [
+    "Bill of lading",
+    "Commercial invoice",
+    "Packing list",
+    "Import declaration form",
+  ],
+  documentsNote:
+    "Additional documents may be requested depending on the HS code of the goods.",
+  timeline: "3 to 5 business days after receipt of complete documents.",
+  terms: [
+    "Rates are valid for 30 days from the date of this quotation",
+    "Rates are subject to confirmation at the time of shipment",
+    "Demurrage and storage caused by late documents are for the client's account",
+  ],
+  bankAccounts: [
+    {
+      id: "5f0f2b9e-0a53-4f3e-9d57-1a2b3c4d5e01",
+      bankName: "Synthetic Bank",
+      branch: "Main branch",
+      accountName: "Synthetic Forwarding Ltd",
+      accountNumber: "0001000100010",
+      currency: "USD",
+      swiftCode: "SYNTGHAC",
+      address: null,
+    },
+  ],
+};
+
+const mobileMoney = {
+  ...standardWording.bankAccounts[0],
+  id: "5f0f2b9e-0a53-4f3e-9d57-1a2b3c4d5e08",
+  bankName: "MTN Mobile Money",
+  accountNumber: "0244000000",
+  swiftCode: null,
+  branch: null,
+};
+
+test("a short quote with the standard wording and payment details stays on one page", async () => {
+  for (const [charges, bankAccounts] of [
+    [1, standardWording.bankAccounts],
+    [3, standardWording.bankAccounts],
+    // A bank and mobile money, as BJH's settings hold.
+    [2, [...standardWording.bankAccounts, mobileMoney]],
+  ] as const) {
+    const v = version({
+      ...standardWording,
+      bankAccounts: [...bankAccounts],
+      lines: Array.from({ length: charges }, (_, index) =>
+        line(index, { description: `Charge ${index + 1}`, amountMinor: 25000 }),
+      ),
+    });
+    const file = await renderQuotePdf(
+      { quote: quote(v), version: v, settings },
+      { compress: false },
+    );
+    assert.equal(pdfPageCount(file), 1, `${charges} charge(s)`);
+    const text = pdfText(file);
+    for (const expected of ["PAYMENT DETAILS", "Accepted by client", "Date"]) {
+      assert.ok(text.includes(expected), `missing: ${expected}`);
+    }
+  }
 });

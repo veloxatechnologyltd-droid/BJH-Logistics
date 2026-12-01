@@ -122,11 +122,15 @@ export class TransportDocumentsService {
       fields.portOfDischarge = job.portOfDischarge ?? undefined;
       fields.goods = job.goodsDescription ?? undefined;
     } else if (kind === "sea_manifest") {
-      // One manifest per container, so the container number is its number.
+      // Numbered by its container; a manifest of several containers by the
+      // master B/L they travel under.
       fields.masterReference = first("master_bl") ?? first("booking");
       fields.vessel = job.vessel ?? undefined;
-      fields.containerNumber = first("container");
-      documentNumber = first("container") ?? null;
+      fields.containerNumber = containers;
+      documentNumber =
+        (boxes.length > 1 ? first("master_bl") : undefined) ??
+        first("container") ??
+        null;
     } else if (kind === "house_awb") {
       fields.masterAwb = first("master_awb");
       documentNumber = first("house_awb") ?? null;
@@ -137,13 +141,7 @@ export class TransportDocumentsService {
       fields.vesselVoyage = job.vessel ?? undefined;
       fields.portOfLoading = job.portOfLoading ?? undefined;
       fields.portOfDischarge = job.portOfDischarge ?? undefined;
-      fields.container =
-        boxes.map((item) => item.value).join(", ") || undefined;
-      fields.seals =
-        boxes
-          .map((item) => item.sealNumber)
-          .filter(Boolean)
-          .join(", ") || undefined;
+      fields.container = containers;
       fields.cargoDescription = job.goodsDescription ?? undefined;
       if (kind === "delivery_order") {
         fields.addressedTo = "Cargo Custodian / Terminal Operator";

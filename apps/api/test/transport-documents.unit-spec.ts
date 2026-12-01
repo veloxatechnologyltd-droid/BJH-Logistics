@@ -333,11 +333,8 @@ test("a typical house B/L, air waybill and manifest each fit on one page", async
       { document: candidate, job, settings },
       { compress: false },
     );
-    // The landscape air manifest carries a certification and takes a second page.
-    assert.ok(
-      pageCount(file) === (candidate.kind === "air_manifest" ? 2 : 1),
-      `${candidate.kind}: ${pageCount(file)} pages`,
-    );
+    // The air manifest's certification and signature fit with it too.
+    assert.equal(pageCount(file), 1, candidate.kind);
   }
 });
 
@@ -353,6 +350,47 @@ const blRows = (count: number) =>
       volume: "1",
     })),
   );
+
+test("a draft house B/L of four containers with its details fits on one page, signature included", async () => {
+  // Before, the signature was drawn past the foot and split over two more pages.
+  const file = await renderTransportDocumentPdf(
+    {
+      document: document({
+        status: "draft",
+        fields: {
+          ...document().fields,
+          containers: blRows(4),
+          goods: "3X40HC SAID TO CONTAIN FROZEN FOODS",
+          forwardingAgent: "Synthetic Forwarding Ltd\nTema\n+233 000 000 000",
+          grossWeight: "30300.5",
+          freightTerms: "FREIGHT PREPAID",
+          shippedOnBoard: "10/10/2026",
+          placeAndDateOfIssue: "TEMA GHANA, 24/08/2026",
+          originals: "THREE (3)",
+        },
+      }),
+      job,
+      settings,
+    },
+    { compress: false },
+  );
+  assert.equal(pageCount(file), 1);
+  assert.ok(pdfText(file).includes("Authorized signature / stamp"));
+});
+
+test("a house B/L too long for one page keeps its signature whole on the last page", async () => {
+  const file = await renderTransportDocumentPdf(
+    {
+      document: document({
+        fields: { ...document().fields, containers: blRows(30) },
+      }),
+      job,
+      settings,
+    },
+    { compress: false },
+  );
+  assert.equal(pageCount(file), 2);
+});
 
 test("each container prints its own row, with totals and the packages in words", async () => {
   const containers = JSON.stringify([
@@ -540,6 +578,67 @@ test("a sea cargo manifest prints its lines as a table with the total weight", a
   assert.equal(pageCount(file), 1);
 });
 
+test("a sea cargo manifest lists several containers and which container each B/L is in", async () => {
+  const lines = manifestColumns("manifestLines", "sea_manifest");
+  const boxes = manifestColumns("containerNumber", "sea_manifest");
+  const file = await renderTransportDocumentPdf(
+    {
+      document: document({
+        kind: "sea_manifest",
+        documentNumber: "SYNMBL0001",
+        fields: {
+          masterReference: "SYNMBL0001",
+          containerNumber: formatTableRows(
+            [
+              { number: "SYNU1111111", size: "40ft HC", seal: "S-001" },
+              { number: "SYNU2222222", size: "20ft", seal: "S-002" },
+            ],
+            boxes,
+          ),
+          manifestLines: formatTableRows(
+            [
+              {
+                shipper: "SYNTHETIC SHIPPER",
+                consignee: "CONSIGNEE ONE",
+                blNumber: "SYNMBL0001A",
+                container: "SYNU1111111",
+                description: "1 UNIT OF SYNTHETIC CAR",
+                weightKg: "1000",
+              },
+              {
+                shipper: "SYNTHETIC SHIPPER",
+                consignee: "CONSIGNEE TWO",
+                blNumber: "SYNMBL0001B",
+                container: "SYNU2222222",
+                description: "1 LOT PERSONAL EFFECTS",
+                weightKg: "500",
+              },
+            ],
+            lines,
+          ),
+        },
+      }),
+      job,
+      settings,
+    },
+    { compress: false },
+  );
+  const text = pdfText(file);
+  for (const expected of [
+    "SYNU1111111",
+    "SYNU2222222",
+    "40ft HC",
+    "S-002",
+    "CONSIGNEE ONE",
+    "CONSIGNEE TWO",
+    "1,500",
+  ]) {
+    assert.ok(text.includes(expected), `missing: ${expected}`);
+  }
+  // The extra Container column needs a landscape sheet.
+  assert.match(file.toString("latin1"), /\/MediaBox \[0 0 841\.89 595\.28\]/);
+});
+
 const deliveryFields = {
   addressedTo: "Cargo Custodian / Terminal Operator, Synthetic Port",
   issueDate: "05 November 2026",
@@ -602,6 +701,39 @@ test("a delivery order prints the sample's sections with the shipment particular
     assert.ok(text.includes(expected), `missing: ${expected}`);
   }
   assert.ok(!text.includes("DRAFT"));
+});
+
+test("a delivery order and a proof of delivery print one line per container", async () => {
+  for (const kind of ["delivery_order", "proof_of_delivery"] as const) {
+    const text = pdfText(
+      await renderTransportDocumentPdf(
+        {
+          document: document({
+            kind,
+            documentNumber: "BJH/DO/SYN-HBL-0002",
+            fields: {
+              ...deliveryFields,
+              seals: "",
+              container: JSON.stringify([
+                { number: "SYNU1111111", size: "40ft HC", seal: "S-001" },
+                { number: "SYNU2222222", size: "20ft", seal: "S-002" },
+              ]),
+            },
+          }),
+          job,
+          settings,
+        },
+        { compress: false },
+      ),
+    );
+    for (const expected of [
+      "Containers",
+      "SYNU1111111 | 40ft HC | Seal: S-001",
+      "SYNU2222222 | 20ft | Seal: S-002",
+    ]) {
+      assert.ok(text.includes(expected), `${kind} missing: ${expected}`);
+    }
+  }
 });
 
 test("a proof of delivery note prints the B/L totals and blank delivery record", async () => {

@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { renderFitted } from "../assets/pdf-fit";
 import { readableText } from "../assets/pdf-text";
 import {
   pickBankAccounts,
@@ -14,6 +15,7 @@ import type {
 import { drawLogo } from "../assets/logo";
 import {
   drawPaymentDetails,
+  paymentBankCount,
   paymentDetailsHeight,
 } from "../settings/bank-details-pdf";
 
@@ -133,17 +135,33 @@ export function groupLines(
   return sections;
 }
 
+/**
+ * The quote as a PDF. A quote that would run onto another page is laid out
+ * tighter first (see `renderFitted`).
+ */
 export function renderQuotePdf(
   input: QuotePdfInput,
   options: { compress?: boolean } = {},
 ): Promise<Buffer> {
+  return renderFitted((compact) => drawQuotePdf(input, options, compact));
+}
+
+function drawQuotePdf(
+  input: QuotePdfInput,
+  options: { compress?: boolean },
+  compact: boolean,
+): Promise<Buffer> {
+  // Tighter margins and gaps when the quote must fit on fewer pages.
+  const margin = compact ? 36 : PAGE_MARGIN;
+  const gap = compact ? 0.45 : 1;
+  const signatureGap = compact ? 26 : 34;
   const { quote, version, settings } = input;
   const draftReason = quoteDraftReason(input);
   const issuerName = settings?.issuer.name ?? "Issuer details not configured";
 
   const doc = new PDFDocument({
     size: "A4",
-    margin: PAGE_MARGIN,
+    margin: margin,
     bufferPages: true,
     compress: options.compress ?? true,
     info: {
@@ -159,29 +177,35 @@ export function renderQuotePdf(
     doc.on("error", reject);
   });
 
-  const left = PAGE_MARGIN;
-  const width = doc.page.width - PAGE_MARGIN * 2;
-  const bottom = () => doc.page.height - PAGE_MARGIN - 20;
+  const left = margin;
+  const width = doc.page.width - margin * 2;
+  // The footer sits 34pt from the foot; a tight layout runs to just above it.
+  const bottom = () =>
+    compact ? doc.page.height - 46 : doc.page.height - margin - 20;
   const ensure = (height: number) => {
     if (doc.y + height > bottom()) doc.addPage();
   };
   const heading = (text: string) => {
     ensure(40);
-    doc.moveDown(0.8);
+    doc.moveDown(0.8 * gap);
     doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY).text(text, left);
-    doc.moveDown(0.3);
+    doc.moveDown(0.3 * gap);
   };
   const paragraph = (text: string) => {
-    doc.font("Helvetica").fontSize(9.5).fillColor(INK).text(text, left, doc.y, {
-      width,
-      lineGap: 2,
-    });
+    doc
+      .font("Helvetica")
+      .fontSize(9.5)
+      .fillColor(INK)
+      .text(text, left, doc.y, {
+        width,
+        lineGap: compact ? 0.5 : 2,
+      });
   };
 
   // Brand block: logo and issuer identity over a blue rule.
-  const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
+  const logoHeight = drawLogo(doc, left, margin, LOGO_HEIGHT);
   doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
-  doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
+  doc.text(issuerName, left, margin + (logoHeight ? logoHeight + 6 : 0), {
     width,
   });
   const contact = [
@@ -192,28 +216,28 @@ export function renderQuotePdf(
   ].filter(Boolean);
   doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
   for (const row of contact) doc.text(String(row), left, doc.y, { width });
-  doc.moveDown(0.4);
+  doc.moveDown(0.4 * gap);
   doc
     .moveTo(left, doc.y)
     .lineTo(left + width, doc.y)
     .lineWidth(2)
     .strokeColor(PRIMARY)
     .stroke();
-  doc.moveDown(0.8);
+  doc.moveDown(0.8 * gap);
 
   doc
     .font("Helvetica-Bold")
     .fontSize(8)
     .fillColor(PRIMARY)
     .text("QUOTATION", left, doc.y, { characterSpacing: 1 });
-  doc.moveDown(0.2);
+  doc.moveDown(0.2 * gap);
   doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
   doc.text(version.title, left, doc.y, { width });
   if (version.subtitle) {
     doc.font("Helvetica").fontSize(10.5).fillColor(MUTED);
     doc.text(version.subtitle, left, doc.y, { width });
   }
-  doc.moveDown(0.8);
+  doc.moveDown(0.8 * gap);
 
   // Metadata grid: reference, date, prepared for, shipment.
   const cells: Array<[string, string]> = [
@@ -230,7 +254,7 @@ export function renderQuotePdf(
     ["Shipment", version.shipmentScope ?? "-"],
   ];
   const cellWidth = width / 2;
-  const cellHeight = 38;
+  const cellHeight = compact ? 34 : 38;
   const gridTop = doc.y;
   cells.forEach(([label, value], index) => {
     const x = left + (index % 2) * cellWidth;
@@ -253,7 +277,7 @@ export function renderQuotePdf(
     });
   });
   doc.x = left;
-  doc.y = gridTop + cellHeight * 2 + 14;
+  doc.y = gridTop + cellHeight * 2 + 14 * gap;
 
   if (version.intro) paragraph(version.intro);
 
@@ -342,7 +366,7 @@ export function renderQuotePdf(
       (sum, line) => sum + (quoteLineTotalMinor(line) ?? 0),
       0,
     );
-    doc.moveDown(0.4);
+    doc.moveDown(0.4 * gap);
     doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
     doc.text(
       `Total: ${formatQuoteAmount(total, version.currency)}${
@@ -356,14 +380,14 @@ export function renderQuotePdf(
     );
   }
 
-  doc.moveDown(0.6);
+  doc.moveDown(0.6 * gap);
   doc.font("Helvetica-Bold").fontSize(9).fillColor(INK);
   doc.text("Currency ", left, doc.y, { continued: true });
   doc
     .font("Helvetica")
     .text(`All amounts are in ${version.currency} unless otherwise stated.`);
   if (version.atCostNote) {
-    doc.moveDown(0.3);
+    doc.moveDown(0.3 * gap);
     paragraph(version.atCostNote);
   }
 
@@ -372,7 +396,7 @@ export function renderQuotePdf(
     version.procedureSteps.forEach((step, index) => {
       ensure(30);
       paragraph(`${index + 1}. ${withoutListMarker(step)}`);
-      doc.moveDown(0.2);
+      doc.moveDown(0.2 * gap);
     });
   }
   if (version.requiredDocuments.length > 0) {
@@ -382,7 +406,7 @@ export function renderQuotePdf(
       paragraph(`- ${withoutListMarker(item)}`);
     }
     if (version.documentsNote) {
-      doc.moveDown(0.3);
+      doc.moveDown(0.3 * gap);
       paragraph(version.documentsNote);
     }
   }
@@ -395,46 +419,74 @@ export function renderQuotePdf(
     for (const item of version.terms) {
       ensure(24);
       paragraph(`- ${withoutListMarker(item)}`);
-      doc.moveDown(0.2);
+      doc.moveDown(0.2 * gap);
     }
   }
+
+  // Acceptance: a title, then a signature line and a shorter date line side
+  // by side; returns where the block ends.
+  const half = width / 2 - 12;
+  const signerHeight = signatureGap + 18;
+  const drawSigner = (title: string, x: number, top: number) => {
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PRIMARY);
+    doc.text(title, x, top, { width: half });
+    const y = top + signatureGap + 6;
+    const signWidth = half * 0.62;
+    [
+      ["Name and signature", x, signWidth],
+      ["Date", x + signWidth + 10, half - signWidth - 10],
+    ].forEach(([label, lineX, lineWidth]) => {
+      doc
+        .moveTo(Number(lineX), y)
+        .lineTo(Number(lineX) + Number(lineWidth), y)
+        .lineWidth(0.7)
+        .strokeColor(SECONDARY)
+        .stroke();
+      doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
+      doc.text(String(label), Number(lineX), y + 3, {
+        width: Number(lineWidth),
+      });
+    });
+    return top + signerHeight;
+  };
+  const signers = [`For ${issuerName}`, "Accepted by client"];
 
   // Where to pay: the accounts kept on the quote; an older version with none
   // kept prints today's defaults from Settings.
   const bank =
     version.bankAccounts ??
     pickBankAccounts(settings?.bankAccounts ?? [], version.currency);
+  // One bank box fills the left half: the signatures sit beside it, one
+  // above the other, rather than below it.
+  const besideBank = bank.length > 0 && paymentBankCount(bank) === 1;
   if (bank.length > 0) {
     // The heading never sits alone at the foot of a page.
-    ensure(60 + paymentDetailsHeight(bank));
+    const stacked = besideBank ? signerHeight * 2 + 10 : 0;
+    ensure((compact ? 30 : 60) + Math.max(paymentDetailsHeight(bank), stacked));
     heading("PAYMENT DETAILS");
     doc.y += 4;
-    doc.y += drawPaymentDetails(doc, bank, left, doc.y, width);
+    const boxTop = doc.y;
+    let end = boxTop + drawPaymentDetails(doc, bank, left, boxTop, width);
+    if (besideBank) {
+      const x = left + width / 2 + 12;
+      end = Math.max(end, drawSigner(signers[0], x, boxTop));
+      end = Math.max(
+        end,
+        drawSigner(signers[1], x, boxTop + signerHeight + 10),
+      );
+    }
+    doc.x = left;
+    doc.y = end;
   }
 
-  // Acceptance: BJH on the left, the client on the right.
-  ensure(110);
-  doc.moveDown(1.6);
-  const signatureTop = doc.y;
-  const half = width / 2 - 12;
-  [
-    [`For ${issuerName}`, left],
-    ["Accepted by client", left + width / 2 + 12],
-  ].forEach(([title, x]) => {
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PRIMARY);
-    doc.text(String(title), Number(x), signatureTop, { width: half });
-    ["Name and signature", "Date"].forEach((label, row) => {
-      const y = signatureTop + 34 + row * 34;
-      doc
-        .moveTo(Number(x), y)
-        .lineTo(Number(x) + half, y)
-        .lineWidth(0.7)
-        .strokeColor(SECONDARY)
-        .stroke();
-      doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
-      doc.text(label, Number(x), y + 3, { width: half });
-    });
-  });
+  // Otherwise BJH on the left, the client on the right, below everything.
+  if (!besideBank) {
+    ensure(signerHeight + 20);
+    doc.moveDown(1.6 * gap);
+    const signatureTop = doc.y;
+    drawSigner(signers[0], left, signatureTop);
+    drawSigner(signers[1], left + width / 2 + 12, signatureTop);
+  }
 
   // Footer and DRAFT marks on every page.
   const range = doc.bufferedPageRange();

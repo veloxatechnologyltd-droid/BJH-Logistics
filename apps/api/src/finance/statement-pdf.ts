@@ -248,14 +248,16 @@ export function renderStatementPdf(
         { bold: true, height: 30 },
       );
     }
-    for (const line of section.lines) {
+    section.lines.forEach((line, index) => {
       doc.font("Helvetica").fontSize(BODY);
       const height =
         Math.max(
           doc.heightOfString(line.reference, { width: referenceWidth }),
           doc.heightOfString("Payment", { width: columns[1].width - 12 }),
         ) + 16;
-      if (doc.y + height > bottom()) {
+      // The last line keeps the closing balance with it.
+      const reserve = index === section.lines.length - 1 ? 32 : 0;
+      if (doc.y + height + reserve > bottom()) {
         doc.addPage();
         drawHeader();
       }
@@ -270,7 +272,7 @@ export function renderStatementPdf(
         ],
         { height },
       );
-    }
+    });
     if (doc.y + 32 > bottom()) {
       doc.addPage();
       drawHeader();

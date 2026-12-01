@@ -82,6 +82,11 @@ function layout(accounts: readonly BankAccount[]) {
   };
 }
 
+/** How many bank boxes `drawPaymentDetails` draws (two to a row). */
+export function paymentBankCount(accounts: readonly BankAccount[]): number {
+  return layout(accounts).banks.length;
+}
+
 /** How tall `drawPaymentDetails` will be for these accounts. */
 export function paymentDetailsHeight(accounts: readonly BankAccount[]): number {
   const { banks, mobile } = layout(accounts);
