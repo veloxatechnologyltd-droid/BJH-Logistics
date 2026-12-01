@@ -109,6 +109,7 @@ const staffNav: NavGroup[] = [
     items: [
       { href: "/jobs", label: "Jobs", icon: "jobs" },
       { href: "/tasks", label: "Tasks", icon: "tasks" },
+      { href: "/checklists", label: "Checklists", icon: "checklist" },
       { href: "/documents", label: "Documents", icon: "documents" },
       {
         href: "/shipping-documents",

@@ -52,6 +52,7 @@ import type {
   QuoteVersionInput,
   RequestKind,
   TaskKind,
+  ChecklistStatus,
   JobStatus,
   PartyRole,
   ReferenceKind,
@@ -432,6 +433,15 @@ export interface PerformanceJobUpdate {
   followUpDate: string | null;
   evidence: string | null;
   status: PerformanceJobStatus;
+}
+
+/** A job checklist item's latest state; items with no record are open. */
+export interface JobChecklistItemRecord {
+  jobId: string;
+  itemKey: string;
+  status: ChecklistStatus;
+  updatedBy: string;
+  updatedAt: string;
 }
 
 export interface JobTaskRecord {
@@ -1735,6 +1745,17 @@ export abstract class DatabasePort {
     partyId: string,
     removedBy: string,
   ): Promise<boolean>;
+  /** The ticked checklist items of these jobs. */
+  abstract listJobChecklist(
+    jobIds: string[],
+  ): Promise<JobChecklistItemRecord[]>;
+  /** Sets one item's state, replacing the previous one. */
+  abstract setJobChecklistItem(item: {
+    jobId: string;
+    itemKey: string;
+    status: ChecklistStatus;
+    updatedBy: string;
+  }): Promise<JobChecklistItemRecord>;
   abstract addShipmentReference(reference: {
     jobId: string;
     kind: ReferenceKind;

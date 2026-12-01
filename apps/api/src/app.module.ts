@@ -29,6 +29,7 @@ import {
 import {
   JobDetailsController,
   TasksController,
+  ChecklistsController,
 } from "./jobs/job-details.controller";
 import { JobDetailsService } from "./jobs/job-details.service";
 import { JobCorrespondenceController } from "./jobs/job-correspondence.controller";
@@ -235,6 +236,7 @@ import { PushService } from "./push/push.service";
     JobStockController,
     StockReportController,
     TasksController,
+    ChecklistsController,
     DocumentsController,
     DocumentLibraryController,
     ExtractionsController,

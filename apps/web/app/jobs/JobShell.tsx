@@ -61,6 +61,7 @@ const tabs: Tab[] = [
   { slug: "schedule", label: "ETD & ETA" },
   { slug: "shipment", label: "Shipment details" },
   { slug: "documents", label: "Documents" },
+  { slug: "checklist", label: "Checklist", staffOnly: true },
   { slug: "delivery", label: "Delivery" },
   { slug: "money", label: "Invoices" },
   { slug: "tasks", label: "Tasks", staffOnly: true },
