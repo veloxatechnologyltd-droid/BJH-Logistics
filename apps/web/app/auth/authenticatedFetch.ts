@@ -1,3 +1,4 @@
+import { fetchWithSession } from "./sessionRetry";
 import { getSupabaseBrowserClient } from "./supabaseBrowserClient";
 
 export async function authenticatedFetch(
@@ -22,7 +23,10 @@ export async function authenticatedFetch(
     throw new Error("Sign in to continue");
   }
 
-  const headers = new Headers(init.headers);
-  headers.set("authorization", `Bearer ${data.session.access_token}`);
-  return fetch(input, { ...init, headers });
+  return fetchWithSession(
+    supabase.auth,
+    input,
+    init,
+    data.session.access_token,
+  );
 }
