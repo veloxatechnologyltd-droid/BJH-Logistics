@@ -29,6 +29,10 @@ const LOGO_HEIGHT = 32;
 // Print type scale (pt): body text 11, small labels 9, footer 9.
 const BODY = 11;
 const LABEL = 9;
+// Manifests are lists of many shipments: the client asked for smaller type on
+// a landscape sheet so more lines fit on one page.
+const MANIFEST_BODY = 8.5;
+const MANIFEST_LABEL = 7;
 // Space kept above the bottom margin for the page footer.
 const FOOTER_SPACE = 24;
 // Space the signature block needs below the last row of fields.
@@ -90,26 +94,20 @@ function drawTransportDocumentPdf(
   const issuerName = settings?.issuer.name ?? "Issuer details not configured";
   const title = transportDocumentTitles[document.kind];
   const draftReason = transportDocumentDraftReason(input);
-  // A sea manifest whose B/Ls say which container they are in has one more
-  // column than the portrait sample holds.
-  const manifestLines = transportDocumentFields.sea_manifest.find(
-    (field) => field.key === "manifestLines",
-  );
-  const containerColumn =
-    document.kind === "sea_manifest" &&
-    parseTableRows(
-      document.fields.manifestLines,
-      manifestLines?.columns ?? [],
-    ).some((row) => row.container?.trim());
+  const manifest =
+    document.kind === "air_manifest" || document.kind === "sea_manifest";
+  const bodySize = manifest ? MANIFEST_BODY : BODY;
+  const labelSize = manifest ? MANIFEST_LABEL : LABEL;
+  // Inner padding of a field box.
+  const pad = manifest ? 6 : 10;
+  // Narrower margins on a manifest leave room for more lines.
+  const margin = manifest ? 28 : PAGE_MARGIN;
 
   const doc = new PDFDocument({
     size: "A4",
-    // BJH's air manifest sample is a landscape sheet; the others are portrait.
-    layout:
-      document.kind === "air_manifest" || containerColumn
-        ? "landscape"
-        : "portrait",
-    margin: PAGE_MARGIN,
+    // Manifests are landscape sheets; the others are portrait.
+    layout: manifest ? "landscape" : "portrait",
+    margin: margin,
     bufferPages: true,
     compress: options.compress ?? true,
     info: {
@@ -125,85 +123,113 @@ function drawTransportDocumentPdf(
     doc.on("error", reject);
   });
 
-  const left = PAGE_MARGIN;
-  const width = doc.page.width - PAGE_MARGIN * 2;
-  const bottom = () => doc.page.height - PAGE_MARGIN - FOOTER_SPACE;
+  const left = margin;
+  const width = doc.page.width - margin * 2;
+  const bottom = () =>
+    doc.page.height - margin - (manifest ? 16 : FOOTER_SPACE);
 
   // Issuer block, document type and number on the right.
-  const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
+  // A manifest's header is smaller so the page holds more shipment lines.
+  const logoHeight = drawLogo(doc, left, margin, manifest ? 24 : LOGO_HEIGHT);
   // With the logo above it, the name is set smaller so the one-page house
   // documents still fit on one page.
   doc
     .font("Helvetica-Bold")
-    .fontSize(logoHeight ? 14 : 20)
+    .fontSize(manifest ? 12 : logoHeight ? 14 : 20)
     .fillColor(PRIMARY);
-  doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 4 : 0), {
+  doc.text(issuerName, left, margin + (logoHeight ? logoHeight + 4 : 0), {
     width: width * 0.45,
   });
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED);
-  const contact = [
-    settings?.issuer.address,
-    [settings?.issuer.phone, settings?.issuer.email]
-      .filter(Boolean)
-      .join("  |  "),
-  ].filter(Boolean);
+  doc
+    .font("Helvetica")
+    .fontSize(manifest ? 8.5 : 10)
+    .fillColor(MUTED);
+  const phoneAndEmail = [settings?.issuer.phone, settings?.issuer.email]
+    .filter(Boolean)
+    .join("  |  ");
+  // On a manifest the address, phone and email share one line.
+  const contact = (
+    manifest
+      ? [
+          [settings?.issuer.address, phoneAndEmail]
+            .filter(Boolean)
+            .join("  |  "),
+        ]
+      : [settings?.issuer.address, phoneAndEmail]
+  ).filter(Boolean);
   for (const row of contact) {
-    doc.text(String(row), left, doc.y + 2, { width: width * 0.45 });
+    doc.text(String(row), left, doc.y + 2, {
+      width: width * (manifest ? 0.6 : 0.45),
+    });
   }
   const brandBottom = doc.y;
   doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
-  doc.text(title.toUpperCase(), left + width * 0.45, PAGE_MARGIN, {
+  doc.text(title.toUpperCase(), left + width * 0.45, margin, {
     width: width * 0.55,
     align: "right",
     characterSpacing: 0.6,
   });
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(manifest ? 15 : 18)
+    .fillColor(INK);
   doc.text(
     document.documentNumber ?? "Not yet numbered",
     left + width * 0.45,
-    PAGE_MARGIN + 18,
+    margin + (manifest ? 15 : 18),
     { width: width * 0.55, align: "right" },
   );
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+  doc
+    .font("Helvetica")
+    .fontSize(manifest ? 8.5 : 10)
+    .fillColor(MUTED);
   doc.text(
     `Job file ${job.fileNumber}`,
     left + width * 0.45,
-    PAGE_MARGIN + 44,
+    margin + (manifest ? 36 : 44),
     {
       width: width * 0.55,
       align: "right",
     },
   );
-  doc.y = Math.max(brandBottom, PAGE_MARGIN + 60) + (logoHeight ? 6 : 10);
+  doc.y =
+    Math.max(brandBottom, margin + (manifest ? 48 : 60)) +
+    (logoHeight ? 6 : 10);
   doc
     .moveTo(left, doc.y)
     .lineTo(left + width, doc.y)
     .lineWidth(2.5)
     .strokeColor(PRIMARY)
     .stroke();
-  doc.y += compact ? 10 : 16;
+  doc.y += compact || manifest ? 10 : 16;
 
   const definitions = transportDocumentFields[document.kind];
-  const groups = [...new Set(definitions.map((field) => field.group))];
+  // On the sea manifest the parties and the shipment facts share one row of
+  // boxes under one heading, leaving the page to the shipment lines.
+  const groupOf = (field: (typeof definitions)[number]) =>
+    document.kind === "sea_manifest" && field.group === "Parties"
+      ? "Shipment"
+      : field.group;
+  const groups = [...new Set(definitions.map(groupOf))];
   const gap = 8;
   const half = (width - gap) / 2;
 
   // A label can wrap in a narrow box; the value starts below it.
   const labelHeight = (label: string, boxWidth: number) => {
-    doc.font("Helvetica").fontSize(LABEL);
+    doc.font("Helvetica").fontSize(labelSize);
     return doc.heightOfString(label.toUpperCase(), {
-      width: boxWidth - 20,
+      width: boxWidth - pad * 2,
       characterSpacing: 0.4,
     });
   };
   const boxHeight = (label: string, value: string, boxWidth: number) => {
     const head = labelHeight(label, boxWidth);
-    doc.font("Helvetica").fontSize(BODY);
+    doc.font("Helvetica").fontSize(bodySize);
     return Math.max(
-      compact ? 30 : 38,
+      compact || manifest ? 26 : 38,
       head +
-        doc.heightOfString(value || " ", { width: boxWidth - 20 }) +
-        (compact ? 8 : 14),
+        doc.heightOfString(value || " ", { width: boxWidth - pad * 2 }) +
+        (compact || manifest ? 8 : 14),
     );
   };
   const drawBox = (
@@ -219,21 +245,23 @@ function drawTransportDocumentPdf(
       .strokeColor(BORDER)
       .rect(x, y, boxWidth, height)
       .stroke();
-    doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
-    const labelTop = y + (compact ? 5 : 8);
-    doc.text(label.toUpperCase(), x + 10, labelTop, {
-      width: boxWidth - 20,
+    doc.font("Helvetica").fontSize(labelSize).fillColor(MUTED);
+    const labelTop = y + (compact || manifest ? 5 : 8);
+    doc.text(label.toUpperCase(), x + pad, labelTop, {
+      width: boxWidth - pad * 2,
       characterSpacing: 0.4,
     });
     const valueTop =
-      labelTop + labelHeight(label, boxWidth) + (compact ? 2 : 5);
-    doc.font("Helvetica").fontSize(BODY).fillColor(INK);
-    doc.text(value, x + 10, valueTop, { width: boxWidth - 20 });
+      labelTop + labelHeight(label, boxWidth) + (compact || manifest ? 2 : 5);
+    doc.font("Helvetica").fontSize(bodySize).fillColor(INK);
+    doc.text(value, x + pad, valueTop, { width: boxWidth - pad * 2 });
   };
 
   const certification = document.kind === "air_manifest";
+  // A manifest's signature block is shorter (see below).
   const lastReserve =
-    SIGNATURE_SPACE + (certification ? CERTIFICATION_SPACE : 0);
+    (manifest ? 40 : SIGNATURE_SPACE) +
+    (certification ? CERTIFICATION_SPACE : 0);
   type Definition = (typeof definitions)[number];
   const drawRow = (row: Definition[]) => {
     const columns = row.length;
@@ -292,7 +320,7 @@ function drawTransportDocumentPdf(
         align: column.sum ? ("right" as const) : ("left" as const),
       })),
     ];
-    const pad = 6;
+    const cellPad = manifest ? 4 : 6;
     // 12000.5 prints as 12,000.5; text that is not a number prints as typed.
     const shown = (value: string) => {
       const number = Number(value.replace(/,/g, ""));
@@ -311,7 +339,7 @@ function drawTransportDocumentPdf(
       return Math.max(
         ...texts.map((text, index) =>
           doc.heightOfString((header ? text.toUpperCase() : text) || " ", {
-            width: cells[index].w - pad * 2,
+            width: cells[index].w - cellPad * 2,
             characterSpacing: header ? 0.4 : 0,
           }),
         ),
@@ -323,9 +351,10 @@ function drawTransportDocumentPdf(
       reserve: number,
     ) => {
       const font = kind === "body" ? "Helvetica" : "Helvetica-Bold";
-      const size = kind === "header" ? LABEL : BODY;
+      const size = kind === "header" ? labelSize : bodySize;
       const height =
-        measure(texts, font, size, kind === "header") + (compact ? 6 : 10);
+        measure(texts, font, size, kind === "header") +
+        (compact || manifest ? 6 : 10);
       if (doc.y + height + reserve > bottom()) {
         doc.addPage();
         if (kind !== "header") drawLine(headerTexts, "header", 0);
@@ -343,10 +372,10 @@ function drawTransportDocumentPdf(
       texts.forEach((text, index) => {
         doc.text(
           kind === "header" ? text.toUpperCase() : text,
-          x + pad,
-          y + (compact ? 3 : 5),
+          x + cellPad,
+          y + (compact || manifest ? 3 : 5),
           {
-            width: cells[index].w - pad * 2,
+            width: cells[index].w - cellPad * 2,
             align: cells[index].align,
             characterSpacing: kind === "header" ? 0.4 : 0,
           },
@@ -361,7 +390,7 @@ function drawTransportDocumentPdf(
     );
     const hasTotal = totals.some((value) => value !== null);
     const firstHeight =
-      measure(headerTexts, "Helvetica-Bold", LABEL, true) + 10;
+      measure(headerTexts, "Helvetica-Bold", labelSize, true) + 10;
     if (doc.y + firstHeight + 40 > bottom()) doc.addPage();
     drawLine(headerTexts, "header", 0);
     rows.forEach((row, index) => {
@@ -374,7 +403,9 @@ function drawTransportDocumentPdf(
         ],
         "body",
         // The last line keeps the total row (and what must follow) with it.
-        index === rows.length - 1 ? (hasTotal ? 40 : 0) + reserveAfter : 0,
+        index === rows.length - 1
+          ? (hasTotal ? (manifest ? 20 : 40) : 0) + reserveAfter
+          : 0,
       );
     });
     if (hasTotal) {
@@ -399,11 +430,21 @@ function drawTransportDocumentPdf(
   };
 
   for (const group of groups) {
-    const inGroup = definitions.filter((field) => field.group === group);
+    const inGroup = definitions.filter((field) => groupOf(field) === group);
     if (doc.y + 70 > bottom()) doc.addPage();
-    doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(bodySize).fillColor(PRIMARY);
     doc.text(group.toUpperCase(), left, doc.y, { characterSpacing: 0.8 });
     doc.y += 4;
+    if (document.kind === "sea_manifest" && group === "Shipment") {
+      // One row of boxes, then the containers table under it.
+      drawRow(inGroup.filter((field) => !field.columns));
+      for (const field of inGroup.filter((item) => item.columns)) {
+        doc.y += gap;
+        drawColumnsTable(field, 0);
+      }
+      doc.y += 6;
+      continue;
+    }
 
     // Short fields sit three to a row, party and text blocks two to a row,
     // and the wide fields take the full width.
@@ -451,29 +492,31 @@ function drawTransportDocumentPdf(
 
   if (certification) {
     if (doc.y + CERTIFICATION_SPACE + 50 > bottom()) doc.addPage();
-    doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(bodySize).fillColor(PRIMARY);
     doc.text("CERTIFICATION", left, doc.y + 4, { characterSpacing: 0.8 });
-    doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
+    doc.font("Helvetica").fontSize(labelSize).fillColor(MUTED);
     doc.text(CERTIFICATION, left, doc.y + 4, { width });
     doc.y += 6;
   }
 
   // Signature line for the issuer.
   // It sits at the foot of the last page.
-  if (doc.y + 50 > bottom()) doc.addPage();
-  const signatureTop = Math.max(doc.y + 4, bottom() - 50);
-  doc.font("Helvetica-Bold").fontSize(BODY).fillColor(PRIMARY);
+  const signatureHeight = manifest ? 34 : 50;
+  const lineGap = manifest ? 22 : 36;
+  if (doc.y + signatureHeight > bottom()) doc.addPage();
+  const signatureTop = Math.max(doc.y + 4, bottom() - signatureHeight);
+  doc.font("Helvetica-Bold").fontSize(bodySize).fillColor(PRIMARY);
   doc.text(`For ${issuerName}`, left, signatureTop, { width: half });
   for (const [index, label] of ["Name and signature", "Date"].entries()) {
     const x = left + index * (half + gap);
     doc
-      .moveTo(x, signatureTop + 36)
-      .lineTo(x + half, signatureTop + 36)
+      .moveTo(x, signatureTop + lineGap)
+      .lineTo(x + half, signatureTop + lineGap)
       .lineWidth(0.8)
       .strokeColor(SECONDARY)
       .stroke();
-    doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
-    doc.text(label, x, signatureTop + 40, { width: half });
+    doc.font("Helvetica").fontSize(labelSize).fillColor(MUTED);
+    doc.text(label, x, signatureTop + lineGap + 4, { width: half });
   }
 
   // Footer, DRAFT and VOID marks on every page.
@@ -482,11 +525,11 @@ function drawTransportDocumentPdf(
     doc.switchToPage(index);
     const { height, width: pageWidth } = doc.page;
     doc.page.margins.bottom = 0;
-    doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
+    doc.font("Helvetica").fontSize(labelSize).fillColor(MUTED);
     doc.text(
       `${issuerName}  |  ${document.documentNumber ?? "Draft"}  |  Page ${index + 1} of ${range.count}`,
       left,
-      height - PAGE_MARGIN + 6,
+      height - margin + 6,
       { width, align: "center", lineBreak: false },
     );
     const mark =
