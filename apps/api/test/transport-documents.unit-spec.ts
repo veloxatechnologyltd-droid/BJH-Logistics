@@ -639,6 +639,47 @@ test("a sea cargo manifest lists several containers and which container each B/L
   assert.match(file.toString("latin1"), /\/MediaBox \[0 0 841\.89 595\.28\]/);
 });
 
+test("both manifests print landscape, and a 10-line sea manifest fits one page", async () => {
+  const columns = manifestColumns("manifestLines", "sea_manifest");
+  const lines = Array.from({ length: 10 }, (_, index) => ({
+    shipper: "SYNTHETIC SHIPPER LTD",
+    consignee: `SYNTHETIC CONSIGNEE ${index + 1}\nACCRA`,
+    blNumber: `TESTBL0000${index + 1}`,
+    description: "1 UNIT OF USED VEHICLE",
+    weightKg: "1500",
+  }));
+  for (const candidate of [
+    document({
+      kind: "sea_manifest",
+      fields: {
+        shipper: "Synthetic Shipper Ltd\n1 Test Road",
+        consignee: "Synthetic Consignee Ltd\nAccra",
+        masterReference: "TESTMBL001",
+        vessel: "TEST VESSEL 001W",
+        totalPackages: "10",
+        containerNumber: formatTableRows(
+          [{ number: "SYNU1111111", size: "40ft HC", seal: "S-001" }],
+          manifestColumns("containerNumber", "sea_manifest"),
+        ),
+        manifestLines: formatTableRows(lines, columns),
+      },
+    }),
+    document({ kind: "air_manifest", fields: { shipper: "S\nA" } }),
+  ]) {
+    const file = await renderTransportDocumentPdf(
+      { document: candidate, job, settings },
+      { compress: false },
+    );
+    assert.equal(
+      pageCount(file),
+      1,
+      `${candidate.kind}: ${pageCount(file)} pages`,
+    );
+    // A4 landscape: wider than tall.
+    assert.match(file.toString("latin1"), /\/MediaBox \[0 0 841\.89 595\.28\]/);
+  }
+});
+
 const deliveryFields = {
   addressedTo: "Cargo Custodian / Terminal Operator, Synthetic Port",
   issueDate: "05 November 2026",
