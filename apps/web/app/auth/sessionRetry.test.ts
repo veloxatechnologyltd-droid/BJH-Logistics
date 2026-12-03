@@ -34,7 +34,11 @@ test("an expired token is refreshed once and the request resent", async () => {
   const response = await fetchWithSession(
     auth,
     "/api/x",
-    { method: "POST", body: "{}", headers: { "content-type": "application/json" } },
+    {
+      method: "POST",
+      body: "{}",
+      headers: { "content-type": "application/json" },
+    },
     "stale",
     doFetch,
   );

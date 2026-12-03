@@ -23,5 +23,10 @@ export async function authenticatedFetch(
     throw new Error("Sign in to continue");
   }
 
-  return fetchWithSession(supabase.auth, input, init, data.session.access_token);
+  return fetchWithSession(
+    supabase.auth,
+    input,
+    init,
+    data.session.access_token,
+  );
 }
