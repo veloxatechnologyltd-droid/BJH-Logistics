@@ -22,8 +22,8 @@ const MARK_RED = "#b3261e";
 
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 40;
-const TEXT = 11;
-const SMALL = 9;
+const TEXT = 9;
+const SMALL = 7.5;
 const FOOTER_SPACE = 12;
 
 const DRAFT_NOTE =
@@ -93,7 +93,7 @@ function drawHouseBlPdf(
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
   const textX = left + (logoHeight ? 110 : 0);
   const textWidth = width - (textX - left);
-  doc.font("Helvetica-Bold").fontSize(14).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(11.5).fillColor(PRIMARY);
   doc.text(issuerName.toUpperCase(), textX, PAGE_MARGIN + 2, {
     width: textWidth,
   });
@@ -115,7 +115,7 @@ function drawHouseBlPdf(
     .stroke();
   doc.y += compact ? 6 : 10;
 
-  doc.font("Helvetica-Bold").fontSize(22).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(17).fillColor(PRIMARY);
   doc.text("HOUSE BILL OF LADING", left, doc.y, { width });
   if (isDraft) {
     doc.font("Helvetica-Bold").fontSize(SMALL).fillColor(MUTED);
@@ -225,7 +225,7 @@ function drawHouseBlPdf(
   );
 
   // Cargo particulars: the description, then one row per container.
-  doc.font("Helvetica-Bold").fontSize(13).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(10.5).fillColor(PRIMARY);
   ensure(60);
   doc.text("CARGO PARTICULARS", left, doc.y + 8, { width });
   doc.y += 4;
@@ -259,7 +259,7 @@ function drawHouseBlPdf(
     reserve = 0,
   ) => {
     const font = kind === "body" ? "Helvetica" : "Helvetica-Bold";
-    const size = kind === "header" ? 10 : TEXT;
+    const size = kind === "header" ? 8.5 : TEXT;
     const height = measure(texts, font, size) + (compact ? 7 : 12);
     if (doc.y + height + reserve > bottom()) {
       doc.addPage();

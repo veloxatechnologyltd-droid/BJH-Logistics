@@ -24,9 +24,10 @@ const serviceLabels: Record<string, string> = {
   road_transport: "Road transport",
 };
 
-// Print type scale (pt): body text 11, small labels 9, footer 9.
-const BODY = 11;
-const LABEL = 9;
+// Print type scale (pt): body text 9, small labels 7.5. The client asked for
+// small type on every printout so documents fit on fewer pages.
+const BODY = 9;
+const LABEL = 7.5;
 // Space kept above the bottom margin for the page footer.
 const FOOTER_SPACE = 24;
 
@@ -85,11 +86,11 @@ export function renderStatementPdf(
 
   // Brand block, document title on the right.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width: width * 0.58,
   });
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
   const contact = [
     settings?.issuer.address,
     [settings?.issuer.phone, settings?.issuer.email, settings?.issuer.website]
@@ -100,18 +101,20 @@ export function renderStatementPdf(
     doc.text(String(row), left, doc.y + 2, { width: width * 0.58 });
   }
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+  // The document's name is the largest text; its number sits smaller
+  // beneath it (client request).
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text("STATEMENT OF ACCOUNT", left + width * 0.58, PAGE_MARGIN, {
     width: width * 0.42,
     align: "right",
     characterSpacing: 1.5,
   });
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
-  doc.text(statement.company.name, left + width * 0.58, PAGE_MARGIN + 17, {
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
+  doc.text(statement.company.name, left + width * 0.58, PAGE_MARGIN + 22, {
     width: width * 0.42,
     align: "right",
   });
-  doc.y = Math.max(brandBottom, PAGE_MARGIN + 42) + 10;
+  doc.y = Math.max(brandBottom, PAGE_MARGIN + 36) + 10;
   doc
     .moveTo(left, doc.y)
     .lineTo(left + width, doc.y)
@@ -138,7 +141,7 @@ export function renderStatementPdf(
     ["Statement date", formatDate(statement.generatedOn)],
   ];
   const cellWidth = width / cells.length;
-  const cellHeight = 50;
+  const cellHeight = 42;
   const gridTop = doc.y;
   cells.forEach(([label, value], index) => {
     const x = left + index * cellWidth;
@@ -152,8 +155,8 @@ export function renderStatementPdf(
       width: cellWidth - 20,
       characterSpacing: 0.5,
     });
-    doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
-    doc.text(value, x + 10, gridTop + 24, {
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
+    doc.text(value, x + 10, gridTop + 20, {
       width: cellWidth - 20,
       height: 18,
       ellipsis: true,
@@ -209,7 +212,7 @@ export function renderStatementPdf(
   const drawHeader = () => {
     const y = doc.y;
     doc.rect(left, y, width, 28).fillAndStroke(CANVAS, BORDER);
-    doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PRIMARY);
     let x = left;
     for (const column of columns) {
       doc.text(column.title, x + 6, y + 9, {
@@ -230,7 +233,7 @@ export function renderStatementPdf(
     // The heading above the table names the currency; cells hold the figure.
     const money = formatAmount;
     if (doc.y + 20 + 3 * 30 > bottom()) doc.addPage();
-    doc.font("Helvetica-Bold").fontSize(12).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
     doc.text(`Amounts in ${section.currency}`, left, doc.y, { width });
     doc.y += 6;
     drawHeader();

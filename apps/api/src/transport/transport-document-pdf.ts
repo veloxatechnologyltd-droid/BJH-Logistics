@@ -26,9 +26,10 @@ const MARK_RED = "#b3261e";
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 32;
 
-// Print type scale (pt): body text 11, small labels 9, footer 9.
-const BODY = 11;
-const LABEL = 9;
+// Print type scale (pt): body text 9, small labels 7.5. The client asked for
+// small type on every printout so documents fit on fewer pages.
+const BODY = 9;
+const LABEL = 7.5;
 // Manifests are lists of many shipments: the client asked for smaller type on
 // a landscape sheet so more lines fit on one page.
 const MANIFEST_BODY = 8.5;
@@ -99,7 +100,7 @@ function drawTransportDocumentPdf(
   const bodySize = manifest ? MANIFEST_BODY : BODY;
   const labelSize = manifest ? MANIFEST_LABEL : LABEL;
   // Inner padding of a field box.
-  const pad = manifest ? 6 : 10;
+  const pad = manifest ? 6 : 8;
   // Narrower margins on a manifest leave room for more lines.
   const margin = manifest ? 28 : PAGE_MARGIN;
 
@@ -135,14 +136,14 @@ function drawTransportDocumentPdf(
   // documents still fit on one page.
   doc
     .font("Helvetica-Bold")
-    .fontSize(manifest ? 12 : logoHeight ? 14 : 20)
+    .fontSize(manifest ? 12 : logoHeight ? 11.5 : 16)
     .fillColor(PRIMARY);
   doc.text(issuerName, left, margin + (logoHeight ? logoHeight + 4 : 0), {
     width: width * 0.45,
   });
   doc
     .font("Helvetica")
-    .fontSize(manifest ? 8.5 : 10)
+    .fontSize(manifest ? 7.5 : 8.5)
     .fillColor(MUTED);
   const phoneAndEmail = [settings?.issuer.phone, settings?.issuer.email]
     .filter(Boolean)
@@ -163,7 +164,12 @@ function drawTransportDocumentPdf(
     });
   }
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
+  // The document's name is the largest text; its number and job file sit
+  // smaller beneath it (client request).
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(manifest ? 14 : 16)
+    .fillColor(PRIMARY);
   doc.text(title.toUpperCase(), left + width * 0.45, margin, {
     width: width * 0.55,
     align: "right",
@@ -171,29 +177,29 @@ function drawTransportDocumentPdf(
   });
   doc
     .font("Helvetica-Bold")
-    .fontSize(manifest ? 15 : 18)
+    .fontSize(manifest ? 9 : 10)
     .fillColor(INK);
   doc.text(
     document.documentNumber ?? "Not yet numbered",
     left + width * 0.45,
-    margin + (manifest ? 15 : 18),
+    margin + (manifest ? 19 : 22),
     { width: width * 0.55, align: "right" },
   );
   doc
     .font("Helvetica")
-    .fontSize(manifest ? 8.5 : 10)
+    .fontSize(manifest ? 7.5 : 8.5)
     .fillColor(MUTED);
   doc.text(
     `Job file ${job.fileNumber}`,
     left + width * 0.45,
-    margin + (manifest ? 36 : 44),
+    margin + (manifest ? 31 : 36),
     {
       width: width * 0.55,
       align: "right",
     },
   );
   doc.y =
-    Math.max(brandBottom, margin + (manifest ? 48 : 60)) +
+    Math.max(brandBottom, margin + (manifest ? 41 : 48)) +
     (logoHeight ? 6 : 10);
   doc
     .moveTo(left, doc.y)

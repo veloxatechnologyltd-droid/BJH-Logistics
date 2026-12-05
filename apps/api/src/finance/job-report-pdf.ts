@@ -92,28 +92,28 @@ export function renderJobReportPdf(
     if (doc.y + height > bottom()) doc.addPage();
   };
   const label = (text: string) => {
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(MUTED);
+    doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED);
     doc.text(text.toUpperCase(), left, doc.y, { characterSpacing: 0.5 });
     doc.moveDown(0.2);
   };
   const body = (text: string) => {
-    doc.font("Helvetica").fontSize(11).fillColor(INK);
+    doc.font("Helvetica").fontSize(9).fillColor(INK);
     doc.text(text, left, doc.y, { width });
   };
 
   // Header.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width,
   });
-  doc.font("Helvetica-Bold").fontSize(16).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(13).fillColor(INK);
   doc.text("Job report", left, doc.y + 4);
-  doc.font("Helvetica").fontSize(12).fillColor(INK);
+  doc.font("Helvetica").fontSize(10).fillColor(INK);
   doc.text(
     `${report.company.name}${report.company.customerNumber ? ` (${report.company.customerNumber})` : ""}`,
   );
-  doc.fontSize(10.5).fillColor(MUTED);
+  doc.fontSize(8.5).fillColor(MUTED);
   const period =
     report.from && report.to
       ? `Jobs opened ${formatDate(report.from)} to ${formatDate(report.to)}`
@@ -137,7 +137,7 @@ export function renderJobReportPdf(
       if (fill) doc.rect(left, y, width, 26).fillAndStroke(CANVAS, BORDER);
       doc
         .font(bold ? "Helvetica-Bold" : "Helvetica")
-        .fontSize(10.5)
+        .fontSize(8.5)
         .fillColor(bold ? PRIMARY : INK);
       let x = left;
       cells.forEach((text, index) => {
@@ -187,7 +187,7 @@ export function renderJobReportPdf(
     // Job heading band.
     const y = doc.y;
     doc.rect(left, y, width, 30).fill(PRIMARY);
-    doc.font("Helvetica-Bold").fontSize(13).fillColor("#ffffff");
+    doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#ffffff");
     doc.text(
       `${job.fileNumber} · ${serviceLabels[job.serviceLine] ?? job.serviceLine} · ${statusLabels[job.status] ?? job.status}`,
       left + 10,
@@ -236,7 +236,7 @@ export function renderJobReportPdf(
     if (item.milestones.length > 0) {
       ensure(40);
       label("Progress");
-      doc.font("Helvetica").fontSize(11);
+      doc.font("Helvetica").fontSize(9);
       for (const step of item.milestones) {
         ensure(18);
         doc.fillColor(step.occurredAt ? INK : MUTED);
@@ -279,7 +279,7 @@ export function renderJobReportPdf(
         if (bold) doc.rect(left, rowY, width, 22).fillAndStroke(CANVAS, BORDER);
         doc
           .font(bold ? "Helvetica-Bold" : "Helvetica")
-          .fontSize(10)
+          .fontSize(8.5)
           .fillColor(bold ? PRIMARY : INK);
         let x = left;
         cells.forEach((text, index) => {
@@ -318,7 +318,7 @@ export function renderJobReportPdf(
     doc.switchToPage(range.start + index);
     // Writing inside the bottom margin would otherwise start a new page.
     doc.page.margins.bottom = 0;
-    doc.font("Helvetica").fontSize(9).fillColor(MUTED);
+    doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
     doc.text(
       `${issuerName}  |  Job report  |  ${report.company.name}  |  Page ${index + 1} of ${range.count}`,
       left,

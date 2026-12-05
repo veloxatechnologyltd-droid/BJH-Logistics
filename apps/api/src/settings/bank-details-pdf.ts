@@ -4,7 +4,7 @@ import type { BankAccount } from "@bjh/contracts";
 const INK = "#17324d";
 const BORDER = "#d7e3ed";
 
-const FONT_SIZE = 10;
+const FONT_SIZE = 8.5;
 
 /**
  * Accounts at the same bank share one card, so a bank's GHS and USD numbers sit
@@ -24,8 +24,8 @@ function byBank(accounts: readonly BankAccount[]): BankAccount[][] {
 const isMobileMoney = (group: BankAccount[]) =>
   /mobile\s*money|momo/i.test(group[0].bankName);
 
-const CELL_PAD = 10;
-const LINE = 13;
+const CELL_PAD = 8;
+const LINE = 11;
 
 type Line = [label: string, value: string | null];
 

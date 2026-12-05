@@ -27,11 +27,12 @@ const MARK_RED = "#b3261e";
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 40;
 
-// Print type scale (pt): body text 11, small labels 9, footer 9.
-const BODY = 11;
-const LABEL = 9;
+// Print type scale (pt): body text 9, small labels 7.5. The client asked for
+// small type on every printout so documents fit on fewer pages.
+const BODY = 9;
+const LABEL = 7.5;
 // Text in the invoice's own tables.
-const TEXT = 10;
+const TEXT = 8.5;
 // Space kept above the bottom margin for the page footer.
 const FOOTER_SPACE = 24;
 
@@ -271,7 +272,7 @@ function drawInvoice(
   };
   const heading = (title: string) => {
     ensure(40);
-    doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(PRIMARY);
     doc.text(title, left, doc.y + gap, { width, characterSpacing: 0.5 });
     doc.y += gap / 2;
   };
@@ -279,11 +280,11 @@ function drawInvoice(
   // Logo on the left, the issuer's details beside it.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT * 1.3);
   const textX = left + width * 0.6;
-  doc.font("Helvetica-Bold").fontSize(9).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(7.5).fillColor(INK);
   doc.text(issuerName.toUpperCase(), textX, PAGE_MARGIN + 6, {
     width: width * 0.4,
   });
-  doc.font("Helvetica").fontSize(9).fillColor(INK);
+  doc.font("Helvetica").fontSize(7.5).fillColor(INK);
   const contact = [
     settings?.issuer.address,
     settings?.issuer.phone ? `Tel / WhatsApp: ${settings.issuer.phone}` : null,
@@ -296,7 +297,7 @@ function drawInvoice(
   doc.y = Math.max(doc.y, PAGE_MARGIN + logoHeight) + (compact ? 4 : 10);
 
   // Title, then the invoice's own details.
-  doc.font("Helvetica-Bold").fontSize(26).fillColor("#000000");
+  doc.font("Helvetica-Bold").fontSize(20).fillColor("#000000");
   doc.text("INVOICE", left, doc.y, { width, align: "center" });
   doc.y += 4;
   const detail = (label: string, value: string, x: number, y: number) => {
@@ -507,7 +508,7 @@ function drawInvoice(
     summaryRow("Paid", formatAmount(invoice.paidMinor), false);
     summaryRow("Balance due", formatAmount(invoice.outstandingMinor), true);
   }
-  doc.font("Helvetica-Bold").fontSize(10).fillColor("#000000");
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000");
   ensure(24);
   doc.text("Amount in words: ", left, doc.y + gap + 2, {
     continued: true,
@@ -542,7 +543,7 @@ function drawInvoice(
     doc.y = boxBottom;
     // One bank box fills the left half: the note sits beside it.
     if (paymentBankCount(bank) === 1) {
-      doc.font("Helvetica").fontSize(10).fillColor("#000000");
+      doc.font("Helvetica").fontSize(8.5).fillColor("#000000");
       doc.text(paymentNote, left + width / 2 + 16, boxTop + 8, {
         width: width / 2 - 16,
       });
@@ -551,7 +552,7 @@ function drawInvoice(
       return;
     }
   }
-  doc.font("Helvetica").fontSize(10).fillColor("#000000");
+  doc.font("Helvetica").fontSize(8.5).fillColor("#000000");
   ensure(40);
   doc.text(paymentNote, left, doc.y + (compact ? 6 : 14), { width });
 }
@@ -649,12 +650,12 @@ export function renderInvoiceSummaryPdf(
   const bottom = () => doc.page.height - PAGE_MARGIN - FOOTER_SPACE;
 
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width: width * 0.58,
   });
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(14).fillColor(PRIMARY);
   doc.text("INVOICE SUMMARY", left + width * 0.5, PAGE_MARGIN, {
     width: width * 0.5,
     align: "right",
@@ -664,7 +665,7 @@ export function renderInvoiceSummaryPdf(
   doc.text(
     formatDate(new Date().toISOString()),
     left + width * 0.5,
-    PAGE_MARGIN + 17,
+    PAGE_MARGIN + 20,
     {
       width: width * 0.5,
       align: "right",
@@ -680,7 +681,7 @@ export function renderInvoiceSummaryPdf(
   doc.y += 16;
   doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
   doc.text("BILL TO", left, doc.y, { characterSpacing: 0.5 });
-  doc.font("Helvetica-Bold").fontSize(14).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(11.5).fillColor(INK);
   doc.text(input.companyName, left, doc.y + 3, { width });
   doc.y += 18;
 
@@ -712,7 +713,7 @@ export function renderInvoiceSummaryPdf(
   const drawHeader = () => {
     const y = doc.y;
     doc.lineWidth(0.8).rect(left, y, width, 28).fillAndStroke(CANVAS, BORDER);
-    doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PRIMARY);
     columns.forEach((column, index) => cell(index, column.title, y));
     doc.y = y + 28;
   };
@@ -725,7 +726,7 @@ export function renderInvoiceSummaryPdf(
       drawHeader();
     }
     const y = doc.y;
-    doc.font("Helvetica").fontSize(10.5).fillColor(INK);
+    doc.font("Helvetica").fontSize(8.5).fillColor(INK);
     cell(0, invoice.invoiceNumber ?? "Draft (no number yet)", y);
     cell(1, job?.fileNumber ?? "-", y);
     cell(2, invoice.dueDate ?? "-", y);
@@ -768,7 +769,7 @@ export function renderInvoiceSummaryPdf(
     const y = doc.y;
     doc
       .font(strong ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(strong ? 12.5 : BODY);
+      .fontSize(strong ? 10 : BODY);
     doc.fillColor(strong ? PRIMARY : INK);
     doc.text(label, left + width * 0.45, y, {
       width: width * 0.3,
