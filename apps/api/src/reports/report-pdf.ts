@@ -95,13 +95,13 @@ export function renderReportPdf(
 
   // Header.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(13).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width,
   });
-  doc.font("Helvetica-Bold").fontSize(14).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(11.5).fillColor(INK);
   doc.text(document.title, left, doc.y + 4, { width });
-  doc.font("Helvetica").fontSize(10.5).fillColor(MUTED);
+  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
   doc.text(
     `${document.subtitle} · Prepared ${formatDay(input.generatedOn)}`,
     left,
@@ -113,7 +113,7 @@ export function renderReportPdf(
   const heading = (text: string) => {
     // Leave room for the first rows too, so a heading is never alone at a page's foot.
     ensure(90);
-    doc.font("Helvetica-Bold").fontSize(13).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(10.5).fillColor(PRIMARY);
     doc.text(text, left, doc.y, { width });
     doc
       .moveTo(left, doc.y + 2)
@@ -139,7 +139,7 @@ export function renderReportPdf(
       items.slice(start, start + perRow).forEach((item, index) => {
         const x = left + index * (tile + gap);
         doc.rect(x, y, tile, 58).fillAndStroke(CANVAS, BORDER);
-        doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED);
+        doc.font("Helvetica-Bold").fontSize(7.5).fillColor(MUTED);
         doc.text(item.label.toUpperCase(), x + 8, y + 7, {
           width: tile - 16,
           height: 11,
@@ -147,7 +147,7 @@ export function renderReportPdf(
           characterSpacing: 0.4,
         });
         // A long amount shrinks to fit its tile instead of running over.
-        let size = 16;
+        let size = 13;
         doc.font("Helvetica-Bold");
         while (
           size > 9 &&
@@ -161,7 +161,7 @@ export function renderReportPdf(
           lineBreak: false,
         });
         if (item.note) {
-          doc.font("Helvetica").fontSize(9).fillColor(MUTED);
+          doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
           doc.text(item.note, x + 8, y + 42, {
             width: tile - 16,
             height: 11,
@@ -176,7 +176,7 @@ export function renderReportPdf(
 
   const table = (block: Extract<ReportBlock, { kind: "table" }>) => {
     if (block.rows.length === 0) {
-      doc.font("Helvetica").fontSize(10.5).fillColor(MUTED);
+      doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
       doc.text(block.empty, left, doc.y, { width });
       doc.moveDown(0.8);
       return;
@@ -186,7 +186,7 @@ export function renderReportPdf(
       (column) => (column.width / weight) * width,
     );
     const measure = (cells: string[], bold: boolean) => {
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(10);
+      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8.5);
       return (
         Math.max(
           ...cells.map((text, index) =>
@@ -219,7 +219,7 @@ export function renderReportPdf(
       }
       doc
         .font(bold ? "Helvetica-Bold" : "Helvetica")
-        .fontSize(10)
+        .fontSize(8.5)
         .fillColor(style === "body" ? INK : PRIMARY);
       let x = left;
       cells.forEach((text, index) => {
@@ -246,7 +246,7 @@ export function renderReportPdf(
       .filter(([, value]) => value > 0)
       .sort((a, b) => b[1] - a[1]);
     if (shown.length === 0) {
-      doc.font("Helvetica").fontSize(10.5).fillColor(MUTED);
+      doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
       doc.text(block.empty, left, doc.y, { width });
       doc.moveDown(0.8);
       return;
@@ -257,7 +257,7 @@ export function renderReportPdf(
     for (const [label, value] of shown) {
       ensure(22);
       const y = doc.y;
-      doc.font("Helvetica").fontSize(10.5).fillColor(INK);
+      doc.font("Helvetica").fontSize(8.5).fillColor(INK);
       doc.text(label, left, y + 2, {
         width: labelWidth - 8,
         lineBreak: false,
@@ -271,7 +271,7 @@ export function renderReportPdf(
           11,
         )
         .fill(PRIMARY);
-      doc.font("Helvetica-Bold").fontSize(10.5).fillColor(INK);
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(INK);
       doc.text(String(value), left + labelWidth + trackWidth + 8, y + 2, {
         width: 40,
         lineBreak: false,
@@ -288,7 +288,7 @@ export function renderReportPdf(
     else if (block.kind === "bars") bars(block);
     else {
       ensure(28);
-      doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+      doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
       doc.text(block.text, left, doc.y, { width });
       doc.moveDown(0.8);
     }
@@ -300,7 +300,7 @@ export function renderReportPdf(
     doc.switchToPage(range.start + index);
     // Writing inside the bottom margin would otherwise start a new page.
     doc.page.margins.bottom = 0;
-    doc.font("Helvetica").fontSize(9).fillColor(MUTED);
+    doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
     doc.text(
       `${issuerName}  |  ${document.title}  |  Page ${index + 1} of ${range.count}`,
       left,

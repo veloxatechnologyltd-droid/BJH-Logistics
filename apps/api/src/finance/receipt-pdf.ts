@@ -22,9 +22,10 @@ const MARK_RED = "#b3261e";
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 40;
 
-// Print type scale (pt): body text 11, small labels 9, footer 9.
-const BODY = 11;
-const LABEL = 9;
+// Print type scale (pt): body text 9, small labels 7.5. The client asked for
+// small type on every printout so documents fit on fewer pages.
+const BODY = 9;
+const LABEL = 7.5;
 // Space kept above the bottom margin for the page footer.
 const FOOTER_SPACE = 24;
 
@@ -205,12 +206,12 @@ export function renderPaymentSummaryPdf(
   const bottom = doc.page.height - PAGE_MARGIN - FOOTER_SPACE;
 
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width: width * 0.5,
   });
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(14).fillColor(PRIMARY);
   doc.text("PAYMENT SUMMARY RECEIPT", left + width * 0.5, PAGE_MARGIN, {
     width: width * 0.5,
     align: "right",
@@ -231,7 +232,7 @@ export function renderPaymentSummaryPdf(
       : "All payments";
   doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
   doc.text("RECEIVED FROM", left, doc.y, { characterSpacing: 0.5 });
-  doc.font("Helvetica-Bold").fontSize(14).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(11.5).fillColor(INK);
   doc.text(input.companyName, left, doc.y + 3, { width });
   doc.font("Helvetica").fontSize(BODY).fillColor(MUTED);
   doc.text(period, left, doc.y + 3, { width });
@@ -260,7 +261,7 @@ export function renderPaymentSummaryPdf(
     });
     doc
       .font(header ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(header ? LABEL : 10)
+      .fontSize(header ? LABEL : 8.5)
       .fillColor(header ? PRIMARY : INK);
     const height = Math.max(
       ...columns.map(([, share, align], index) =>
@@ -312,7 +313,7 @@ export function renderPaymentSummaryPdf(
     ? totals
     : new Map([["", 0]])) {
     const y = doc.y;
-    doc.font("Helvetica-Bold").fontSize(12.5).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
     doc.text(
       currency ? `Total received ${currency}` : "Total received",
       labelX,
@@ -399,11 +400,11 @@ function drawReceipt(
 
   // Brand block, receipt number on the right.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width: width * 0.58,
   });
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
   const contact = [
     settings?.issuer.address,
     [settings?.issuer.phone, settings?.issuer.email, settings?.issuer.website]
@@ -414,18 +415,20 @@ function drawReceipt(
     doc.text(String(row), left, doc.y + 2, { width: width * 0.58 });
   }
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+  // The document's name is the largest text; its number sits smaller
+  // beneath it (client request).
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text("PAYMENT RECEIPT", left + width * 0.58, PAGE_MARGIN, {
     width: width * 0.42,
     align: "right",
     characterSpacing: 1.5,
   });
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
-  doc.text(receiptNumber, left + width * 0.58, PAGE_MARGIN + 17, {
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
+  doc.text(receiptNumber, left + width * 0.58, PAGE_MARGIN + 22, {
     width: width * 0.42,
     align: "right",
   });
-  doc.y = Math.max(brandBottom, PAGE_MARGIN + 42) + 10;
+  doc.y = Math.max(brandBottom, PAGE_MARGIN + 36) + 10;
   doc
     .moveTo(left, doc.y)
     .lineTo(left + width, doc.y)
@@ -440,12 +443,12 @@ function drawReceipt(
     .fontSize(LABEL + 1)
     .fillColor(MUTED);
   doc.text("AMOUNT RECEIVED", left, doc.y, { characterSpacing: 0.5 });
-  doc.font("Helvetica-Bold").fontSize(32).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(INK);
   doc.text(input.amount, left, doc.y + 4, { width });
   doc.y += 18;
 
   const cellWidth = width / 2;
-  const cellHeight = 54;
+  const cellHeight = 44;
   const gridTop = doc.y;
   cells.forEach(([label, value], index) => {
     const x = left + (index % 2) * cellWidth;
@@ -456,12 +459,12 @@ function drawReceipt(
       .rect(x, y, cellWidth, cellHeight)
       .stroke();
     doc.font("Helvetica").fontSize(LABEL).fillColor(MUTED);
-    doc.text(label.toUpperCase(), x + 10, y + 10, {
+    doc.text(label.toUpperCase(), x + 10, y + 8, {
       width: cellWidth - 20,
       characterSpacing: 0.5,
     });
-    doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
-    doc.text(value, x + 10, y + 26, {
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
+    doc.text(value, x + 10, y + 21, {
       width: cellWidth - 20,
       height: 18,
       ellipsis: true,

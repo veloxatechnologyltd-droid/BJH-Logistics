@@ -20,9 +20,10 @@ const CANVAS = "#f4f8fc";
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 36;
 
-// Print type scale (pt): body text 11, small labels 9, footer 9.
-const BODY = 11;
-const LABEL = 9;
+// Print type scale (pt): body text 9, small labels 7.5. The client asked for
+// small type on every printout so documents fit on fewer pages.
+const BODY = 9;
+const LABEL = 7.5;
 // Space kept above the bottom margin for the page footer.
 const FOOTER_SPACE = 24;
 
@@ -99,11 +100,11 @@ export function renderWaybillPdf(
 
   // Brand block: issuer identity over a blue rule, waybill number on the right.
   const logoHeight = drawLogo(doc, left, PAGE_MARGIN, LOGO_HEIGHT);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text(issuerName, left, PAGE_MARGIN + (logoHeight ? logoHeight + 6 : 0), {
     width: width * 0.58,
   });
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
   const contact = [
     settings?.issuer.address,
     [settings?.issuer.phone, settings?.issuer.email, settings?.issuer.website]
@@ -114,18 +115,20 @@ export function renderWaybillPdf(
     doc.text(String(row), left, doc.y + 2, { width: width * 0.58 });
   }
   const brandBottom = doc.y;
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PRIMARY);
+  // The document's name is the largest text; its number sits smaller
+  // beneath it (client request).
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(PRIMARY);
   doc.text("DELIVERY WAYBILL", left + width * 0.58, PAGE_MARGIN, {
     width: width * 0.42,
     align: "right",
     characterSpacing: 1.5,
   });
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
-  doc.text(delivery.waybillNumber, left + width * 0.58, PAGE_MARGIN + 17, {
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
+  doc.text(delivery.waybillNumber, left + width * 0.58, PAGE_MARGIN + 22, {
     width: width * 0.42,
     align: "right",
   });
-  doc.y = Math.max(brandBottom, PAGE_MARGIN + 42) + 10;
+  doc.y = Math.max(brandBottom, PAGE_MARGIN + 36) + 10;
   doc
     .moveTo(left, doc.y)
     .lineTo(left + width, doc.y)
@@ -151,9 +154,9 @@ export function renderWaybillPdf(
       characterSpacing: 0.5,
     });
     doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(BODY);
-    doc.fillColor(INK).text(value, x + 10, y + 22, {
+    doc.fillColor(INK).text(value, x + 10, y + 19, {
       width: w - 20,
-      height: h - 26,
+      height: h - 23,
       ellipsis: true,
       lineGap: 1,
     });
@@ -177,7 +180,7 @@ export function renderWaybillPdf(
       ["Dispatched", formatDateTime(delivery.dispatchedAt)],
       ["Customer", job.customerCompanyName],
     ],
-    58,
+    46,
     true,
   );
   row(
@@ -185,7 +188,7 @@ export function renderWaybillPdf(
       ["Shipper", partyText(parties, "shipper")],
       ["Consignee", partyText(parties, "consignee")],
     ],
-    82,
+    66,
   );
   const referenceText = references
     .map((item) =>
@@ -194,13 +197,13 @@ export function renderWaybillPdf(
         : `${referenceLabels[item.kind]}: ${item.value}`,
     )
     .join("   |   ");
-  row([["Shipment references", referenceText || "-"]], 46);
+  row([["Shipment references", referenceText || "-"]], 38);
   row(
     [
       ["Driver", `${delivery.driverName}\n${delivery.driverPhone}`],
       ["Vehicle registration", delivery.vehicleRegistration],
     ],
-    60,
+    48,
     true,
   );
   row(
@@ -208,7 +211,7 @@ export function renderWaybillPdf(
       ["Collect from", delivery.pickupLocation ?? "-"],
       ["Deliver to", delivery.deliveryAddress],
     ],
-    60,
+    48,
   );
 
   // Receiver and signature blocks are pinned to the foot of the page. Their
@@ -235,7 +238,7 @@ export function renderWaybillPdf(
     .rect(left, headerY, width, 28)
     .fillAndStroke(CANVAS, BORDER);
   let x = left;
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(PRIMARY);
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PRIMARY);
   for (const column of columns) {
     doc.text(column.title, x + 8, headerY + 9, { width: column.width - 16 });
     x += column.width;

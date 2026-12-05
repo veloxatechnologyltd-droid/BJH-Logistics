@@ -18,8 +18,8 @@ const MARK_RED = "#b3261e";
 
 const PAGE_MARGIN = 40;
 const LOGO_HEIGHT = 40;
-const TEXT = 11;
-const SMALL = 9;
+const TEXT = 9;
+const SMALL = 7.5;
 const FOOTER_SPACE = 12;
 
 const RELEASE_CONDITIONS =
@@ -118,7 +118,7 @@ export function renderDeliveryDocumentPdf(
   }
   doc.y = Math.max(doc.y, PAGE_MARGIN + logoHeight) + 10;
 
-  doc.font("Helvetica-Bold").fontSize(24).fillColor("#000000");
+  doc.font("Helvetica-Bold").fontSize(19).fillColor("#000000");
   doc.text(title.toUpperCase(), left, doc.y, { width, align: "center" });
   doc.y += 6;
 

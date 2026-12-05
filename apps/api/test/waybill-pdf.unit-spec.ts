@@ -172,13 +172,14 @@ test("a waybill fits on one page, its signatures included", async () => {
   assert.ok(pdfText(file).includes("Driver"));
 });
 
-test("the longest cargo description moves the receiver and signatures over together", async () => {
-  // 500 characters, the most a delivery takes.
+test("the longest cargo description still fits on one page with the receiver and signatures", async () => {
+  // 500 characters, the most a delivery takes. With the larger type this
+  // took two pages; the client asked for small type to save paper.
   const cargoDescription = "Synthetic mixed cargo of household goods, "
     .repeat(12)
     .slice(0, 500);
   const file = await render(delivery({ cargoDescription }));
-  assert.equal(pdfPageCount(file), 2);
+  assert.equal(pdfPageCount(file), 1);
   const text = pdfText(file);
   assert.ok(text.includes("GOODS RECEIVED") && text.includes("Driver"));
 });

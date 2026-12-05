@@ -227,14 +227,14 @@ function drawQuotePdf(
 
   doc
     .font("Helvetica-Bold")
-    .fontSize(8)
+    .fontSize(16)
     .fillColor(PRIMARY)
     .text("QUOTATION", left, doc.y, { characterSpacing: 1 });
   doc.moveDown(0.2 * gap);
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(INK);
+  doc.font("Helvetica-Bold").fontSize(11).fillColor(INK);
   doc.text(version.title, left, doc.y, { width });
   if (version.subtitle) {
-    doc.font("Helvetica").fontSize(10.5).fillColor(MUTED);
+    doc.font("Helvetica").fontSize(9).fillColor(MUTED);
     doc.text(version.subtitle, left, doc.y, { width });
   }
   doc.moveDown(0.8 * gap);
